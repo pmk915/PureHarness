@@ -2,133 +2,153 @@ English | [简体中文](README.zh-CN.md)
 
 # PureHarness
 
-A small, transparent execution harness for long-running, tool-using AI agents,
-built to make execution reliable and measurable.
+[![CI](https://github.com/pmk915/PureHarness/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pmk915/PureHarness/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](pyproject.toml)
+[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-167D67)](CHANGELOG.md)
+[![MIT](https://img.shields.io/badge/license-MIT-555555)](LICENSE)
 
-Execution-first, benchmark-driven: preserve raw history, control tool effects,
-keep model context bounded, and inspect what actually happened. Coding tasks
-are the primary workload—not the definition of the runtime kernel.
+**A small Python runtime for long-running agents that use tools.** Preserve
+raw history across turns, control what the model can see and do, and
+inspect why a run ended. Coding tasks are the primary test workload.
 
-[Get started](#quick-start) · [Interactive CLI](#interactive-cli-demo) ·
-[External evaluation evidence](benchmarks/external/README.md)
+[Quick start](#quick-start) · [Architecture](#architecture) · [Context engineering](#context-engineering) · [Benchmarks](#benchmark-results) · [Changelog](CHANGELOG.md)
 
-**New in 0.2.0** · One-shot runs can prioritize recent file reads, summarize
-omitted history, flag repeated reads and reserve the last model attempt for an
-answer. These options are off by default. See the [experiments and limitations](benchmarks/REAL_MODEL_EXPERIMENT.md).
+**In 0.2.0** you can keep recent file reads in a small context window,
+measure repeated work and reserve the last model attempt for a final answer.
+The new request policies are opt-in.
 
-This is an experimental systems project, not another chat UI, a SaaS product,
-a LangChain/LangGraph replacement, or a claim of state-of-the-art performance.
+<p><a href="docs/assets/cli-compact.png"><img src="docs/assets/cli-compact.png" alt="Offline CLI demo reading two files, applying a patch and verifying the result" width="800"></a></p>
 
-The repository demo uses an **offline scripted model** to exercise real
-PureHarness execution, tools, verification, rendering, and persistence.
-It is a UI/runtime demonstration, not evidence of autonomous LLM task-solving
-performance.
-
-<p><a href="docs/assets/cli-compact.png"><img src="docs/assets/cli-compact.png" alt="Real offline scripted CLI demo: task input, file reads, patch, verification passed, completed run, and RunRecord path" width="800"></a></p>
-
-Compact CLI: read → patch → verify → completed.
-[Reproduce the demo](docs/cli_demo.md).
-
-## Why PureHarness
-
-Long-running agents need more than a model loop: conversation state must
-survive restarts, context must remain usable, tool effects need explicit
-boundaries, and completion must be distinguished from verified task success.
-PureHarness makes these concerns small, replaceable, and inspectable rather
-than hiding them behind a broad framework.
-
-## Core capabilities
-
-- **Durable sessions:** preserve raw conversation history and per-run evidence;
-  resume without re-executing past work.
-- **Bounded context:** derive TaskState, project large tool results, and compact
-  complete old tool interactions under an estimated-token budget.
-- **Structured tool execution:** workspace-scoped coding tools, read-before-edit
-  checks, and replaceable command execution backends.
-- **Policy and human approval:** separate tool visibility, authorization,
-  one-time approval, and execution.
-- **Verification-aware completion:** bounded reconsideration using explicit
-  mutation and verification evidence—not an automatic correctness judgment.
-- **Observable execution evidence:** RunRecords, progress snapshots, strict
-  repetition evidence, and offline progress-gap analysis.
+*The model responses are scripted. The CLI reads files, applies a patch and
+runs a check in a temporary workspace.* [Reproduce this run](docs/cli_demo.md)
 
 ## Quick Start
 
-Requires Python 3.11+. Install the optional CLI presentation dependencies:
+Use Python 3.11+ on Linux, macOS or WSL. The demo runs offline after installation.
 
 ```bash
-git clone https://github.com/pmk915/pureharness.git
-cd pureharness
-python -m venv .venv
+git clone https://github.com/pmk915/PureHarness.git
+cd PureHarness
+python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[cli]'
-export DEEPSEEK_API_KEY='your-key'
-.venv/bin/pureharness --help
+.venv/bin/python examples/cli_demo.py
 ```
 
-The CLI uses DeepSeek by default and also loads an uncommitted `.env`.
-Ordinary task turns call the provider and may incur costs. Start with a
-disposable, trusted workspace: the default local backend is **not a sandbox**
-and passes a limited environment to child processes. One-shot runs can use
-`--docker-commands` to isolate command and Git tools. See the
-[execution boundaries](docs/security.md) and [context experiments](docs/architecture.md#run-local-context-and-optional-experiments).
+At the prompt, enter each line separately.
 
-For one-shot coding tasks, `--working-set --history-token-budget 600` prioritizes
-recent whole-file reads. Adding `--summary-model MODEL` sends omitted active
-reads in full to the summary provider and can incur extra charges. See the
-[adaptive comparison](benchmarks/REAL_MODEL_EXPERIMENT.md#m293-adaptive-working-set).
-The [pilot](benchmarks/REAL_MODEL_EXPERIMENT.md#m292-working-set-comparison)
-used 600 estimated history tokens. Adjust the budget for your workload.
+```text
+Fix add in calculator.py and verify it with check_add.py.
+/eval
+/exit
+```
 
-Run a task, save its evidence, and inspect it without another model call:
+Look for **5 steps, 4 tool calls, 1 edit and 1 successful verification**.
+Run `.venv/bin/python examples/cli_demo.py --verbose` to see how context
+and tool visibility change between steps.
+
+### Run with a model
+
+Set `DEEPSEEK_API_KEY` in your environment or an untracked `.env`.
+Provider calls can incur charges. Start with a disposable, trusted workspace.
+Local commands inherit your OS permissions. `--docker-commands` runs command
+and Git tools in Docker and disables background process tools. File tools
+still access the workspace directly. [Execution boundaries](docs/security.md)
 
 ```bash
-.venv/bin/pureharness run "fix the failing test" --workspace /path/to/workspace --record run.json
-.venv/bin/pureharness inspect run.json
+.venv/bin/pureharness run "Fix the failing test and verify the change" \
+  --workspace /path/to/workspace --record run.json
+.venv/bin/pureharness inspect run.json --repetition
 ```
 
-Use `pureharness inspect run.json --repetition` for offline JSON counts and spans of repeated reads and verification checks. The output omits tool arguments and result text.
+Inspection runs offline. The repetition report includes counts and spans
+without raw arguments or result text.
 
-With `run --output jsonl`, read `payload.completion_evidence_state` on `coding_evidence_snapshot` events to see [whether verification followed the latest structured edit](docs/architecture.md#completion-evidence-state-m3031). A zero exit describes that command alone.
+## Architecture
 
-One-shot `--fresh-verification` requests at most one recheck after an edit and reserves the last available inference for an answer with no tools. A one-step run therefore exposes no tools. See the [policy and limits](docs/architecture.md#fresh-verification-policy-m3032).
+`Agent` advances one synchronous loop. Each model request sees a derived
+view of the session and a selected set of tool definitions.
 
-For one-shot runs, `--budget-advisory` adds a remaining-budget reminder after two unchanged repeated read-only steps. It is off by default and mutually exclusive with `--stagnation-advisory`. See the [pilot results](benchmarks/REAL_MODEL_EXPERIMENT.md#m302-budget-advisory).
-
-For interactive use, launch from the workspace you want to inspect and edit:
-
-```bash
-cd /path/to/workspace
-/path/to/pureharness/.venv/bin/pureharness
+```mermaid
+flowchart TD
+    S["Session · raw history"] --> C["Context + TaskState"]
+    C --> M["Model request"]
+    T["ToolSelector · visibility"] --> M
+    M -->|tool calls| X["ToolExecutor · policy and approval"]
+    X -->|allowed| B["Tools and execution backend"]
+    B -->|raw call and result pairs| S
+    M -->|candidate answer| F["CompletionPolicy"]
+    F -->|recheck| C
+    F -->|accept| R["Finish run · RunRecord"]
+    R --> E["Offline evaluation"]
+    O["Independent verifier"] --> E
 ```
 
-Help, inspection, session listing, passive resume, and slash commands do not
-require an API key. Installation and ordinary provider-backed turns do require
-network access.
+An accepted answer enters the session. Every run produces a `RunRecord`,
+including failures and interruptions. Live events feed the CLI and JSONL
+renderers. [Runtime design](docs/architecture.md) · [Event formats](docs/observability.md)
+
+## Context engineering
+
+A command can return thousands of lines. PureHarness keeps the original
+result in `Session` and budgets the representation sent to the model.
+
+```mermaid
+flowchart TD
+    H["Raw history"] --> U["Group complete tool calls and results"]
+    U --> P["Project large results"]
+    P --> D["Select history or compact older units"]
+    P --> W["Optional working set · prioritize current reads"]
+    D --> V["Selected history"]
+    W --> V
+    H -.-> A["Optional summary of omitted pairs"]
+    A -.-> V
+    V --> L["Check configured request limits"]
+    K["TaskState, skills, guidance and tool schemas"] --> L
+    L --> Q["Model input"]
+```
+
+The compiler keeps tool interactions intact. If a required unit cannot fit,
+the request fails explicitly. Summaries expire at the end of the run and
+never replace raw history.
+
+| One-shot option | What changes |
+|---|---|
+| `--working-set --history-token-budget 600` | Prioritize recent whole-file reads. After a command, retain only confirmed unchanged reads. The pilot used 600 estimated history tokens. |
+| `--summary-model MODEL` | Send eligible raw tool pairs to another model. Requires a history budget or context limits. Review sensitive data and extra costs first. |
+| `--state-after-history` | Move dynamic state after history for cache experiments. |
+| `--budget-advisory` | Show remaining budget after two unchanged repeated read-only steps. Mutually exclusive with `--stagnation-advisory`. |
+| `--fresh-verification` | Request at most one recheck after an edit. Reserve the final step or attempt, including retries, for a tool-free answer. A one-step run exposes no tools. |
+
+Use `run --output jsonl` and inspect `payload.completion_evidence_state` on
+`coding_evidence_snapshot` events. A marked zero exit describes a command.
+Shell writes can escape structured edit tracking.
+[Context settings](docs/architecture.md#run-local-context-and-optional-experiments) · [Verification limits](docs/architecture.md#request-budgets-and-evidence-scope-m3033)
+
+## Benchmark results
+
+In a [working set pilot](benchmarks/results/m29-adaptive.json),
+`deepseek-v4-flash` ran once per configuration on each of three fixtures
+with a 600-token history budget. A separate verifier checked the workspace.
+
+| Configuration | Verifier passes | Repeated reads of unchanged files | Input tokens |
+|---|---:|---:|---:|
+| Deterministic baseline | 2/3 | 26 | 42,669 |
+| Adaptive working set | 3/3 | 1 | 42,740 |
+| Working set with optional summary | 3/3 | 1 | 42,576 |
+
+Repeated reads fell while total input stayed similar. Neither summary
+generated in this pilot reached the main model. This small sample cannot
+establish a general success rate or a summary benefit.
+
+A [separate verification pilot](benchmarks/results/m30-completion.json)
+recorded 3/3 passes with each policy. No run triggered reconsideration.
+A [controlled early answer](benchmarks/results/m3033-stale.json) did trigger
+a recheck and a passing post-edit command. [Method and limitations](benchmarks/REAL_MODEL_EXPERIMENT.md) · [External trials, including failures](#terminal-bench-external-evidence)
 
 ## Interactive CLI demo
 
-Try the reproducible **offline scripted demo** from the repository root:
-
-```bash
-.venv/bin/python examples/cli_demo.py
-.venv/bin/python examples/cli_demo.py --verbose
-```
-
-Run these separately. At the prompt, enter
-`Fix add in calculator.py and verify it with check_add.py.`, then `/eval` and
-`/exit`. Only model responses are scripted: the existing CLI and tools perform
-real reads, a patch, and local verification, and write RunRecords in a fresh
-temporary directory. No API key or network is needed after installation.
-The [demo guide](docs/cli_demo.md) covers plain/JSONL modes, exact artifact
-locations, and terminal recording. The [asset notes](docs/assets/README.md)
-cover the two real screenshots and privacy review; a GIF remains optional and
-uncaptured. This demonstrates execution, not LLM reasoning or benchmark
-performance.
-
-Verified scripted-demo facts: **5 logical steps, 4 tool calls, 1 structured
-workspace mutation, and 1 successful verification**; the separate machine-mode
-run produced **45 JSONL events**. These are demo execution facts, not benchmark
-performance metrics.
+Launch `.venv/bin/pureharness --workspace /path/to/workspace` for a live
+session. The [offline demo](docs/cli_demo.md) also supports plain and JSONL output.
 
 With the CLI extra and a real terminal, the default compact Rich display shows
 the workspace/model/session header, relevant file and command activity,
@@ -191,62 +211,6 @@ model calls or tools. `--continue` requires a matching saved workspace.
 For a separate provider-backed example, the
 [coding demo](examples/coding_agent_demo.py) uses a temporary workspace and
 real provider calls; it is not an offline test.
-
-## Architecture
-
-Compact shows tool effects; verbose shows their surrounding events. `Agent`
-owns the synchronous loop that produces both:
-
-```mermaid
-flowchart TD
-    U["User request"] --> S["Session: raw history"]
-    S --> C
-    subgraph A["Agent: logical steps"]
-        C["Context + TaskState"] --> T["ToolSelector"]
-        T --> M["Model request"]
-        M -->|tool calls| X["ToolExecutor"]
-        X --> R["Results + evidence"]
-        M -->|final candidate| F["Completion policy"]
-        F -->|recheck| C
-    end
-    R -->|raw history / next step| S
-    F -->|accept| D["Final RunRecord"]
-    A -.-> E["Live events"]
-    D --> V["Offline evaluation"]
-    E --> V
-    O["External outcome"] --> V
-```
-
-Normal path; the dashed arrow denotes live observations. Results update raw
-Session and progress/coding evidence before the next step. Tool errors return
-as results. Terminal errors, exhausted limits, and interruption also finalize
-a RunRecord; their branches are omitted here.
-
-Design boundaries:
-
-- **State:** a Session can span runs; each run has its own RunRecord. Accepted
-  messages and raw tool pairs extend Session; TaskState and compiled context
-  are derived views, never replacement history.
-- **Tools:** ToolSelector chooses visible schemas **before** the model request.
-  ToolExecutor checks optional workspace preconditions, ToolPolicy, and
-  conditional approval before invoking tools. Command tools delegate to an
-  execution backend; filesystem tools need not. Visibility, authorization,
-  approval, and isolation are separate.
-- **Requests:** bounded model retries and smaller-context recovery stay within
-  one logical invocation. A completion recheck requests a new logical step.
-  RuntimeController classifies failures; Agent advances the loop.
-- **Completion:** explicit `purpose="verification"` commands supply evidence,
-  not automatic testing. The configured coding CompletionPolicy may request
-  one recheck; accepted completion is not externally verified task success.
-- **Evidence:** occurrence-time events can be rendered as JSONL; a RunRecord is
-  finalized per run, not an event dump. Post-run evaluation consumes these
-  separate inputs and external outcomes without controlling execution.
-  Stagnation facts are not automatic task failure.
-
-Coding tools, model providers, terminal renderers, persistence, benchmarks,
-and Harbor remain adapters outside the kernel.
-See the [architecture](docs/architecture.md) for implemented versus target
-boundaries and the [source](src/pureharness/) for the components.
 
 ## Reliability mechanisms
 
@@ -359,9 +323,10 @@ src/pureharness/       Runtime interfaces and concrete adapters
 tests/                Deterministic regression tests
 docs/                 Architecture, security, and observability details
 examples/             Small runnable demonstrations
-scripts/              Offline evidence extraction and validation
+scripts/              Experiment runners and offline evidence checks
 benchmarks/
   tasks/              Controlled fixtures and separate trusted verifiers
+  results/            Model experiment results
   external/           Versioned external receipts and their index
 ```
 

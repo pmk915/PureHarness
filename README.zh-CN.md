@@ -2,122 +2,143 @@
 
 # PureHarness
 
-一个小巧、透明的执行 Harness，面向长时间运行、使用工具的 AI Agent，
-让执行过程更可靠、可衡量。
+[![CI](https://github.com/pmk915/PureHarness/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pmk915/PureHarness/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](pyproject.toml)
+[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-167D67)](CHANGELOG.md)
+[![MIT](https://img.shields.io/badge/license-MIT-555555)](LICENSE)
 
-执行优先，基准驱动：保留原始历史、控制工具副作用、约束模型上下文，
-并让实际发生的执行过程可检查。编码任务是主要工作负载，而不是运行时内核的定义。
+**一个面向长程工具调用任务的轻量 Python 运行时。** PureHarness 保存原始历史，
+控制模型能看到和调用的工具，并记录每次运行为什么结束。项目以编程任务为主要测试场景。
 
-[快速开始](#快速开始) · [交互式 CLI](#交互式-cli-演示) ·
-[外部评测证据](benchmarks/external/README.md)
+[快速开始](#快速开始) · [架构](#架构) · [上下文工程](#上下文工程) · [实验结果](#实验结果) · [更新日志](CHANGELOG.md)
 
-**0.2.0 更新** · 单次运行可优先保留近期读取的文件，为省略的历史生成摘要，
-在重复读取时提示剩余预算，并为最终回答预留最后一次模型调用。这些功能默认关闭。
-详见[实验结果与局限](benchmarks/REAL_MODEL_EXPERIMENT.md)。
+**0.2.0 新增**自适应工作集、重复操作分析和最终回答预算预留。
+你可以在有限的上下文中优先保留近期读过的文件，检查模型在哪些步骤做了重复工作。
+新增的请求策略默认关闭。
 
-这是一个实验性系统项目，不是另一个聊天 UI、SaaS 产品、
-LangChain/LangGraph 替代品，也不宣称具有最先进的基准性能。
+<p><a href="docs/assets/cli-compact.png"><img src="docs/assets/cli-compact.png" alt="离线 CLI 演示读取两个文件、应用补丁并验证结果" width="800"></a></p>
 
-仓库演示使用**离线脚本模型**，走真实的 PureHarness 执行、工具、验证、渲染和持久化路径。
-这是 UI／运行时演示，不是自主 LLM 任务求解性能的证据。
-
-<p><a href="docs/assets/cli-compact.png"><img src="docs/assets/cli-compact.png" alt="真实离线脚本 CLI 演示：任务输入、文件读取、补丁、验证通过、运行完成和 RunRecord 路径" width="800"></a></p>
-
-紧凑 CLI：读取 → 修改 → 验证 → 完成。
-[复现演示](docs/cli_demo.md)。
-
-## 为什么做 PureHarness
-
-长时间运行的 Agent 需要的不只是模型循环：会话状态应能跨重启保留，
-上下文应持续可用，工具副作用应有明确边界，结束执行也应与经过验证的任务成功区分开。
-PureHarness 将这些关注点实现为小巧、可替换、可检查的组件，
-而不是隐藏在庞大的框架之中。
-
-## 核心能力
-
-- **持久会话：** 保存原始对话历史和每次运行的证据；恢复时不重新执行过去的操作。
-- **有界上下文：** 在估算 token 预算下派生 TaskState、投影大型工具结果，
-  并压缩完整的旧工具交互。
-- **结构化工具执行：** 工作区范围内的编码工具、编辑前读取检查，以及可替换的命令执行后端。
-- **策略与人工审批：** 分离工具可见性、授权、一次性审批和实际执行。
-- **验证感知的完成判断：** 根据显式修改与验证证据进行有界重新考虑，
-  而不是自动判断任务是否正确。
-- **可观察的执行证据：** RunRecord、进展快照、严格重复证据，以及离线进展间隔分析。
+*模型回答由脚本提供。CLI 在临时工作区中实际读取文件、应用补丁并运行检查。*
+[复现这次运行](docs/cli_demo.md)
 
 ## 快速开始
 
-需要 Python 3.11 或更高版本。安装可选的 CLI 呈现依赖：
+以下命令适用于 Linux、macOS 或 WSL，需要 Python 3.11 及以上版本。安装完成后，演示可离线运行，无需 API 密钥。
 
 ```bash
-git clone https://github.com/pmk915/pureharness.git
-cd pureharness
-python -m venv .venv
+git clone https://github.com/pmk915/PureHarness.git
+cd PureHarness
+python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[cli]'
-export DEEPSEEK_API_KEY='your-key'
-.venv/bin/pureharness --help
+.venv/bin/python examples/cli_demo.py
 ```
 
-CLI 默认使用 DeepSeek，也会加载未提交的 `.env`。
-普通任务对话会调用模型提供方，可能产生费用。请先使用可丢弃的可信工作区：
-默认本地后端只转发部分环境变量，仍拥有本机进程权限。单次运行可用
-`--docker-commands` 将命令与 Git 工具放入 Docker，同时禁用后台进程工具。
-文件工具仍直接访问工作区。请参阅[执行边界](docs/security.md)。
+在提示符后逐行输入以下内容。
 
-单次运行支持可选的[上下文实验](docs/architecture.md#run-local-context-and-optional-experiments)。
-`--state-after-history` 把动态状态移到历史之后，适合对照缓存用量。
-`--summary-model MODEL` 需要配合历史预算或上下文窗口配置，会把窗口外的原始工具参数和结果发送给指定模型，可能产生额外费用。这些实验默认关闭。
+```text
+Fix add in calculator.py and verify it with check_add.py.
+/eval
+/exit
+```
 
-需要在有限历史预算中保留多个文件时，可使用 `--working-set --history-token-budget 600`。
-工作集优先保留最新读取和能完整放入预算的较小文件。命令执行后只保留经校验未变化的文件。
-可搭配 `--summary-model MODEL`，将预算内放不下且仍有效的整文件读取原文发送给摘要模型。
-摘要只使用剩余空间。参见[三类任务对照](benchmarks/REAL_MODEL_EXPERIMENT.md#m293-adaptive-working-set)。
-600 是[对照实验](benchmarks/REAL_MODEL_EXPERIMENT.md#m292-working-set-comparison)的预算，实际任务可调整。
+预期会看到 **5 个步骤、4 次工具调用、1 次修改、1 次验证通过**。
+运行 `.venv/bin/python examples/cli_demo.py --verbose` 可查看每一步的上下文和工具可见性。
 
-运行一个任务，保存执行证据，然后在不再次调用模型的情况下检查记录：
+### 使用真实模型
+
+在环境变量或未纳入版本控制的 `.env` 中设置 `DEEPSEEK_API_KEY`。
+模型调用可能产生费用。建议先使用可丢弃的可信工作区。本地命令拥有当前用户的系统权限。
+`--docker-commands` 让命令和 Git 工具在 Docker 内执行，同时禁用后台进程工具。
+文件工具仍直接访问工作区。详见[执行边界](docs/security.md)。
 
 ```bash
-.venv/bin/pureharness run "fix the failing test" --workspace /path/to/workspace --record run.json
-.venv/bin/pureharness inspect run.json
+.venv/bin/pureharness run "修复失败的测试并验证修改" \
+  --workspace /path/to/workspace --record run.json
+.venv/bin/pureharness inspect run.json --repetition
 ```
 
-使用 `pureharness inspect run.json --repetition` 可离线检查重复探索与重复验证，输出为不含工具参数和结果原文的 JSON。
+第二条命令离线统计重复操作的次数和所在步骤，输出中省略工具参数及结果原文。
 
-使用 `run --output jsonl` 时，可在 `coding_evidence_snapshot` 事件的 `payload.completion_evidence_state` 查看[最近一次结构化修改与验证的先后关系](docs/architecture.md#completion-evidence-state-m3031)。`exit_zero` 只说明标记为验证的命令返回了零。
+## 架构
 
-单次运行可选 `--fresh-verification`，在修改后缺少有效验证时最多请求一次复查。最后一次推理预留给回答，不提供工具。如果只配置一步，整个任务都无法调用工具。详见[策略与限制](docs/architecture.md#fresh-verification-policy-m3032)。
+`Agent` 推进同步执行循环。每次请求都从会话中派生上下文，并由工具选择器决定模型可见的工具定义。
 
-单次运行可选 `--budget-advisory`。连续两步只重复读取且结果未变时，下一步会提示剩余预算。该选项默认关闭，与 `--stagnation-advisory` 互斥。参见[实验结果](benchmarks/REAL_MODEL_EXPERIMENT.md#m302-budget-advisory)。
-
-交互使用时，从希望检查和编辑的工作区启动：
-
-```bash
-cd /path/to/workspace
-/path/to/pureharness/.venv/bin/pureharness
+```mermaid
+flowchart TD
+    S["Session · 原始历史"] --> C["上下文与 TaskState"]
+    C --> M["模型请求"]
+    T["ToolSelector · 工具可见性"] --> M
+    M -->|工具调用| X["ToolExecutor · 策略与审批"]
+    X -->|允许执行| B["工具与执行后端"]
+    B -->|原始调用和结果| S
+    M -->|候选回答| F["CompletionPolicy"]
+    F -->|请求复查| C
+    F -->|接受| R["结束运行并生成 RunRecord"]
+    R --> E["离线评估"]
+    O["独立验证器"] --> E
 ```
 
-帮助、记录检查、会话列表、被动恢复和斜杠命令不需要 API key。
-安装和普通的模型任务对话需要网络访问。
+被接受的回答写入会话。每次运行都会生成独立的 `RunRecord`，包括失败和中断的运行。
+CLI 和 JSONL 渲染器消费实时事件。[运行时设计](docs/architecture.md) · [事件格式](docs/observability.md)
+
+## 上下文工程
+
+一条命令可能返回数千行输出。PureHarness 将完整结果保存在 `Session` 中，
+按实际发给模型的内容估算预算。
+
+```mermaid
+flowchart TD
+    H["原始历史"] --> U["将工具调用和结果组成完整单元"]
+    U --> P["压缩大结果的模型可见内容"]
+    P --> D["选择历史或压缩较早的单元"]
+    P --> W["可选工作集 · 优先保留有效读取"]
+    D --> V["选中的历史"]
+    W --> V
+    H -.-> A["可选摘要 · 处理未入选的原始调用对"]
+    A -.-> V
+    V --> L["检查配置的请求预算"]
+    K["任务状态、技能、提示和工具定义"] --> L
+    L --> Q["模型输入"]
+```
+
+上下文编译器会保留完整的工具交互。如果预算容纳不下必需的单元，请求会明确失败。
+摘要只在本次运行中有效，原始历史始终保留。
+
+| 单次运行选项 | 作用 |
+|---|---|
+| `--working-set --history-token-budget 600` | 优先保留近期整文件读取。命令运行后，只保留确认未变化的读取。600 是试验使用的历史 Token 估算预算。 |
+| `--summary-model MODEL` | 将符合条件的原始工具参数和结果发送给摘要模型。需要配置历史预算或上下文限制，请先评估敏感信息与额外费用。 |
+| `--state-after-history` | 将动态状态置于历史之后，便于比较缓存用量。 |
+| `--budget-advisory` | 连续两步仅重复读取且结果未变时提示剩余预算。与 `--stagnation-advisory` 互斥。 |
+| `--fresh-verification` | 修改后最多请求一次复查。最后一步或最后一次模型调用只用于回答，包括重试。仅配置一步时没有可用工具。 |
+
+使用 `run --output jsonl` 可在 `coding_evidence_snapshot` 事件中查看
+`payload.completion_evidence_state`。退出码为零只说明标记的命令成功结束。
+Shell 写入可能未被结构化修改记录捕获。
+[上下文配置](docs/architecture.md#run-local-context-and-optional-experiments) · [验证边界](docs/architecture.md#request-budgets-and-evidence-scope-m3033)
+
+## 实验结果
+
+[工作集试验](benchmarks/results/m29-adaptive.json)使用 `deepseek-v4-flash`，
+每种配置在三个任务上各运行一次，历史预算为估算的 600 个 Token。独立验证器检查最终工作区。
+
+| 配置 | 独立验证通过 | 重复读取未变化文件的次数 | 输入 Token 总数 |
+|---|---:|---:|---:|
+| 确定性基线 | 2/3 | 26 | 42,669 |
+| 自适应工作集 | 3/3 | 1 | 42,740 |
+| 工作集与可选摘要 | 3/3 | 1 | 42,576 |
+
+重复读取次数减少了，输入总量接近。这组试验生成的两次摘要都没有进入主模型上下文。
+样本量有限，无法据此推断通用成功率或摘要收益。
+
+[另一组验证策略试验](benchmarks/results/m30-completion.json)中，两种策略均通过 3/3 个任务，
+没有自然触发复查。[固定提前回答的受控试验](benchmarks/results/m3033-stale.json)触发了复查，
+模型随后重新验证了修改，检查通过。[实验方法与局限](benchmarks/REAL_MODEL_EXPERIMENT.md) · [含失败案例的外部评测](#terminal-bench-外部证据)
 
 ## 交互式 CLI 演示
 
-从仓库根目录体验可复现的**离线脚本演示**：
-
-```bash
-.venv/bin/python examples/cli_demo.py
-.venv/bin/python examples/cli_demo.py --verbose
-```
-
-请分别运行。在提示符处输入
-`Fix add in calculator.py and verify it with check_add.py.`，然后输入 `/eval` 和
-`/exit`。只有模型响应采用脚本：现有 CLI 和工具真实执行读取、补丁与本地验证，
-并将 RunRecord 写入新建的临时目录。安装完成后不需要 API key 或网络。
-[演示指南](docs/cli_demo.md) 包含 plain/JSONL 模式、精确产物位置和终端录制流程。
-[素材说明](docs/assets/README.md) 包含两张真实截图及隐私审查；GIF 保持可选，目前未采集。
-这展示的是执行过程，不是 LLM 推理能力或基准性能。
-
-已验证的脚本演示事实：**5 个逻辑步骤、4 次工具调用、1 次结构化工作区修改、
-1 次成功验证**；单独的机器模式运行产生 **45 条 JSONL 事件**。
-这些是演示执行事实，不是基准性能指标。
+运行 `.venv/bin/pureharness --workspace /path/to/workspace` 启动真实模型会话。
+[离线演示](docs/cli_demo.md)也支持纯文本和 JSONL 输出。
 
 安装 CLI extra 并使用真实终端时，默认紧凑 Rich 界面会展示工作区、模型和会话信息，
 相关文件与命令活动、验证结果、失败，以及单独呈现的助手回答。
@@ -176,55 +197,6 @@ pureharness --workspace /path/to/workspace --continue
 
 另有一个调用模型提供方的 [编码演示](examples/coding_agent_demo.py)，使用临时工作区并调用真实模型，
 不是离线测试。
-
-## 架构
-
-Compact 展示工具效果，verbose 展示围绕这些效果发生的事件。
-两者都来自 `Agent` 持有的同步执行循环：
-
-```mermaid
-flowchart TD
-    U["User request"] --> S["Session: raw history"]
-    S --> C
-    subgraph A["Agent: logical steps"]
-        C["Context + TaskState"] --> T["ToolSelector"]
-        T --> M["Model request"]
-        M -->|tool calls| X["ToolExecutor"]
-        X --> R["Results + evidence"]
-        M -->|final candidate| F["Completion policy"]
-        F -->|recheck| C
-    end
-    R -->|raw history / next step| S
-    F -->|accept| D["Final RunRecord"]
-    A -.-> E["Live events"]
-    D --> V["Offline evaluation"]
-    E --> V
-    O["External outcome"] --> V
-```
-
-图中展示正常路径；虚线表示实时观测。结果在下一步之前更新原始 Session 与进展／编码证据。
-工具错误作为结果返回。
-终止性错误、耗尽限制和中断也会形成 RunRecord，这些分支未在主图展开。
-
-设计边界：
-
-- **状态：** 一个 Session 可以跨多次运行，每次运行各有自己的 RunRecord。
-  接受的消息与原始工具调用／结果对扩展 Session；TaskState 和编译后的上下文
-  是派生视图，绝不替代原始历史。
-- **工具：** ToolSelector 在模型请求**之前**选择可见 schema。
-  ToolExecutor 在调用工具前检查可选的工作区前置条件、ToolPolicy 和条件性审批。
-  命令工具委托给执行后端，文件系统工具不一定经过后端。
-  可见性、授权、审批与隔离相互独立。
-- **请求：** 有界模型重试和更小上下文恢复仍属于同一次逻辑调用；
-  完成复查请求新的逻辑步骤。RuntimeController 分类失败，Agent 推进循环。
-- **完成：** 显式 `purpose="verification"` 命令提供证据，不是自动测试。
-  配置的编码 CompletionPolicy 可以请求一次复查；接受最终回答不等于外部验证的任务成功。
-- **证据：** 发生时刻的事件可以渲染为 JSONL；RunRecord 每次运行最终形成，
-  不是事件转储。运行后评估消费这些独立输入及外部结果，不控制执行。
-  停滞事实不等于自动任务失败。
-
-编码工具、模型提供方、终端渲染器、持久化、基准和 Harbor 仍是内核之外的适配器。
-已实现与目标边界见 [架构文档](docs/architecture.md)，组件见 [源码](src/pureharness/)。
 
 ## 可靠性机制
 
@@ -316,15 +288,16 @@ Oracle 健康不等于 Agent 成功。
 ## 仓库结构
 
 ```text
-src/pureharness/       Runtime interfaces and concrete adapters
-  evaluation/         Offline metrics, diagnosis, reports, and evidence
-tests/                Deterministic regression tests
-docs/                 Architecture, security, and observability details
-examples/             Small runnable demonstrations
-scripts/              Offline evidence extraction and validation
+src/pureharness/       运行时接口与适配器
+  evaluation/         离线指标、诊断、报告与执行证据
+tests/                确定性回归测试
+docs/                 架构、安全与可观测性文档
+examples/             可运行的示例
+scripts/              实验脚本与离线证据校验
 benchmarks/
-  tasks/              Controlled fixtures and separate trusted verifiers
-  external/           Versioned external receipts and their index
+  tasks/              受控测试工作区与独立验证器
+  results/            模型实验结果
+  external/           外部评测记录与索引
 ```
 
 ## 设计原则

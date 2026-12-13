@@ -23,3 +23,25 @@ jobs:
         run: python scripts/validate_external_evidence.py
       - name: Run offline test suite
         run: python -m pytest
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.2.0' && github.repository == 'pmk915/PureHarness'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish and verify PureHarness 0.2.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import tomllib; assert tomllib.load(open("pyproject.toml", "rb"))["project"]["version"] == "0.2.0"'
+          if ! gh release view v0.2.0 >/dev/null 2>&1; then
+            gh release create v0.2.0 --verify-tag --title "PureHarness 0.2.0" --notes-file CHANGELOG.md
+          fi
+          gh release view v0.2.0 --json tagName,isDraft,isPrerelease,url | tee "$RUNNER_TEMP/release.json"
+          jq -e '.tagName == "v0.2.0" and (.isDraft == false) and (.isPrerelease == false)' "$RUNNER_TEMP/release.json"
