@@ -1,0 +1,413 @@
+[
+  {
+    "source": "m29-2400.json",
+    "runs": 4,
+    "flagged_runs": 0,
+    "flagged_oracle_passes": 0,
+    "cases": [
+      {
+        "task": "long_horizon",
+        "arm": "A",
+        "repetition": 1,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "long_horizon",
+        "arm": "B",
+        "repetition": 1,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "long_horizon",
+        "arm": "C",
+        "repetition": 1,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "long_horizon",
+        "arm": "D",
+        "repetition": 1,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      }
+    ]
+  },
+  {
+    "source": "m29-600.json",
+    "runs": 4,
+    "flagged_runs": 4,
+    "flagged_oracle_passes": 0,
+    "cases": [
+      {
+        "task": "long_horizon",
+        "arm": "A",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": false,
+        "repeated_actions": {
+          "exploration": 10,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": [
+          {
+            "start_step": 2,
+            "end_step": 7,
+            "kinds": [
+              "exploration"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "long_horizon",
+        "arm": "B",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": false,
+        "repeated_actions": {
+          "exploration": 11,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": [
+          {
+            "start_step": 2,
+            "end_step": 7,
+            "kinds": [
+              "exploration"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "long_horizon",
+        "arm": "C",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": false,
+        "repeated_actions": {
+          "exploration": 13,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": [
+          {
+            "start_step": 1,
+            "end_step": 7,
+            "kinds": [
+              "exploration"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "long_horizon",
+        "arm": "D",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": false,
+        "repeated_actions": {
+          "exploration": 14,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": [
+          {
+            "start_step": 1,
+            "end_step": 7,
+            "kinds": [
+              "exploration"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "m29-adaptive.json",
+    "runs": 9,
+    "flagged_runs": 3,
+    "flagged_oracle_passes": 2,
+    "cases": [
+      {
+        "task": "large_output",
+        "arm": "B",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": false,
+        "repeated_actions": {
+          "exploration": 11,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": [
+          {
+            "start_step": 2,
+            "end_step": 7,
+            "kinds": [
+              "exploration"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "large_output",
+        "arm": "S",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "large_output",
+        "arm": "W",
+        "repetition": 1,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 1,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "long_horizon",
+        "arm": "B",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 7,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": [
+          {
+            "start_step": 5,
+            "end_step": 7,
+            "kinds": [
+              "exploration"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "long_horizon",
+        "arm": "S",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "long_horizon",
+        "arm": "W",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "multi_file",
+        "arm": "B",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 5,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": [
+          {
+            "start_step": 5,
+            "end_step": 7,
+            "kinds": [
+              "exploration"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "multi_file",
+        "arm": "S",
+        "repetition": 1,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "multi_file",
+        "arm": "W",
+        "repetition": 1,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      }
+    ]
+  },
+  {
+    "source": "m29-working-set.json",
+    "runs": 4,
+    "flagged_runs": 2,
+    "flagged_oracle_passes": 0,
+    "cases": [
+      {
+        "task": "long_horizon",
+        "arm": "B",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": false,
+        "repeated_actions": {
+          "exploration": 10,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": [
+          {
+            "start_step": 2,
+            "end_step": 7,
+            "kinds": [
+              "exploration"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "long_horizon",
+        "arm": "B",
+        "repetition": 2,
+        "end_reason": "max_steps_exceeded",
+        "task_success": false,
+        "repeated_actions": {
+          "exploration": 8,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": [
+          {
+            "start_step": 4,
+            "end_step": 7,
+            "kinds": [
+              "exploration"
+            ]
+          }
+        ]
+      },
+      {
+        "task": "long_horizon",
+        "arm": "W",
+        "repetition": 1,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 1,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "long_horizon",
+        "arm": "W",
+        "repetition": 2,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      }
+    ]
+  },
+  {
+    "source": "m293-summary-followup.json",
+    "runs": 2,
+    "flagged_runs": 0,
+    "flagged_oracle_passes": 0,
+    "cases": [
+      {
+        "task": "large_output",
+        "arm": "S",
+        "repetition": 1,
+        "end_reason": "completed",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      },
+      {
+        "task": "long_horizon",
+        "arm": "S",
+        "repetition": 1,
+        "end_reason": "max_steps_exceeded",
+        "task_success": true,
+        "repeated_actions": {
+          "exploration": 0,
+          "verification_zero": 0,
+          "verification_nonzero": 0
+        },
+        "stagnation_spans": []
+      }
+    ]
+  }
+]

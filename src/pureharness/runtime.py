@@ -11,6 +11,7 @@ from pureharness.trace import RunEndReason
 class RuntimeStage(str, Enum):
     """Deterministic stages where the Agent runtime can fail."""
 
+    RUNTIME = "runtime"
     STATE_REDUCTION = "state_reduction"
     CONTEXT_PREPARATION = "context_preparation"
     TOOL_SELECTION = "tool_selection"
@@ -23,6 +24,7 @@ class RuntimeStage(str, Enum):
 class FailureCategory(str, Enum):
     """Broad failure categories supported by current runtime boundaries."""
 
+    RUNTIME = "runtime"
     CONTEXT = "context"
     MODEL = "model"
     BUDGET = "budget"
@@ -65,6 +67,33 @@ class ExecutionUsage:
             self.model_attempts,
         )
         _validate_non_negative_integer("tool_calls", self.tool_calls)
+
+
+@dataclass(frozen=True)
+class RequestBudget:
+    """Remaining capacity before a physical inference, including retries."""
+
+    limits: ExecutionBudget
+    usage: ExecutionUsage
+    reserve_answer: bool
+
+    @property
+    def attempts_left(self) -> int | None:
+        limit = self.limits.max_model_attempts
+        return None if limit is None else limit - self.usage.model_attempts
+
+    @property
+    def allows_summary(self) -> bool:
+        required = 2 if self.reserve_answer else 1
+        return self.attempts_left is None or self.attempts_left > required
+
+    def answer_only(self, steps_left: int) -> bool:
+        tools = self.limits.max_tool_calls
+        return self.reserve_answer and (
+            steps_left <= 1
+            or (self.attempts_left is not None and self.attempts_left <= 1)
+            or (tools is not None and self.usage.tool_calls >= tools)
+        )
 
 
 class ExecutionBudgetExceeded(RuntimeError):
@@ -139,6 +168,7 @@ class RuntimeController:
     """Classify lifecycle failures without reasoning about the task."""
 
     _CATEGORIES = {
+        RuntimeStage.RUNTIME: FailureCategory.RUNTIME,
         RuntimeStage.STATE_REDUCTION: FailureCategory.CONTEXT,
         RuntimeStage.CONTEXT_PREPARATION: FailureCategory.CONTEXT,
         RuntimeStage.TOOL_SELECTION: FailureCategory.TOOL,
@@ -148,6 +178,7 @@ class RuntimeController:
         RuntimeStage.POLICY_EVALUATION: FailureCategory.POLICY,
     }
     _END_REASONS: dict[RuntimeStage, RunEndReason] = {
+        RuntimeStage.RUNTIME: "runtime_error",
         RuntimeStage.STATE_REDUCTION: "context_error",
         RuntimeStage.CONTEXT_PREPARATION: "context_error",
         RuntimeStage.TOOL_SELECTION: "tool_selection_error",

@@ -28,6 +28,11 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("error_type", "error_type"),
     ),
     "context_built": (
+        ("summary_attempts", "summary_attempts"),
+        ("working_set_retained", "working_set_retained"),
+        ("working_set_evicted", "working_set_evicted"),
+        ("working_set_obsolete", "working_set_obsolete"),
+        ("summary_tokens", "summary_tokens"),
         ("stagnation_advisory_present", "stagnation_advisory_present"),
         (
             "estimated_stagnation_advisory_tokens",
@@ -42,6 +47,7 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("active_skill_ids", "active_skill_ids"),
         ("estimated_skill_tokens", "estimated_skill_tokens"),
         ("estimated_task_state_tokens", "estimated_task_state_tokens"),
+        ("completion_guidance_tokens", "completion_guidance_tokens"),
         ("completion_recheck_present", "completion_recheck_present"),
         (
             "estimated_completion_recheck_tokens",
@@ -146,6 +152,9 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
     "runtime_advisory_emitted": (
         ("kind", "kind"),
         ("advisory_index", "advisory_index"),
+        ("remaining_steps", "remaining_steps"),
+        ("remaining_model_attempts", "remaining_model_attempts"),
+        ("remaining_tool_calls", "remaining_tool_calls"),
         ("detected_at_step", "detected_at_step"),
         ("delivered_at_step", "delivered_at_step"),
         ("window_size", "window_size"),
@@ -184,6 +193,8 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("terminal", "terminal"),
     ),
     "coding_evidence_snapshot": (
+        ("completion_evidence_state", "completion_evidence_state"),
+        ("execution_after_check", "execution_after_check"),
         ("workspace_mutations", "workspace_mutations"),
         ("command_executions", "command_executions"),
         ("command_tool_errors", "command_tool_errors"),
@@ -231,6 +242,9 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("failure_category", "failure_category"),
     ),
     "model_completed": (
+        ("input_tokens", "input_tokens"),
+        ("output_tokens", "output_tokens"),
+        ("cached_input_tokens", "cached_input_tokens"),
         ("output_kind", "output_kind"),
         ("tool_call_count", "tool_call_count"),
     ),

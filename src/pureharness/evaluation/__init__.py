@@ -18,6 +18,7 @@ from pureharness.evaluation.metrics import (
     TrajectoryMetrics,
     step_efficiency_score,
     task_success_score,
+    protocol_completion_score,
     tool_reliability_score,
 )
 from pureharness.evaluation.report import (
@@ -75,6 +76,7 @@ __all__ = [
     "TrajectoryMetrics",
     "step_efficiency_score",
     "task_success_score",
+    "protocol_completion_score",
     "tool_reliability_score",
     "trajectory_from_run_record",
     "stagnation_steps_from_run_record",

@@ -1,6 +1,6 @@
 import json
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -22,6 +22,7 @@ from pureharness.token_estimation import approximate_text_tokens
 from pureharness.trajectory_compaction import (
     CompactedTrajectory,
     DeterministicToolTrajectoryCompactor,
+    IdentityTrajectoryCompactor,
     ModelContextUnit,
     TrajectoryCompactionError,
     TrajectoryCompactor,
@@ -135,6 +136,10 @@ class CompiledContext:
     recent_raw_units: int = 0
     recent_raw_estimated_tokens: int = 0
     trajectory_compaction_strategy: str = "Identity"
+    working_set_retained: int | None = None
+    working_set_evicted: int = 0
+    working_set_obsolete: int = 0
+    summary_indices: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -174,13 +179,16 @@ class ContextBuilder:
         self,
         history: Sequence[AgentItem],
     ) -> CompactedTrajectory:
+        return self._compact(self._project(history))
+
+    def _project(self, history: Sequence[AgentItem]) -> list[ModelContextUnit]:
         raw_units = _group_context_units(history)
         units, projection_stats = _project_context_units(
             raw_units,
             self.tool_result_projector,
         )
         costs = _estimate_units(units, self.token_estimator)
-        model_units = [
+        return [
             ModelContextUnit(
                 items=unit.items,
                 estimated_tokens=cost,
@@ -205,11 +213,17 @@ class ContextBuilder:
             )
         ]
 
+    def _compact(
+        self,
+        model_units: list[ModelContextUnit],
+        cache: dict[int, tuple[ModelContextUnit, int]] | None = None,
+    ) -> CompactedTrajectory:
+        compactor = self.trajectory_compactor
         try:
-            trajectory = self.trajectory_compactor.compact(
-                model_units,
-                self.token_estimator,
-            )
+            if cache is not None and type(compactor) is DeterministicToolTrajectoryCompactor:
+                trajectory = compactor._compact(model_units, self.token_estimator, cache)
+            else:
+                trajectory = compactor.compact(model_units, self.token_estimator)
         except (ToolHistoryError, TrajectoryCompactionError) as exc:
             raise ContextCompileError(str(exc)) from exc
 
@@ -230,8 +244,12 @@ class ContextBuilder:
         max_estimated_tokens: int,
     ) -> CompiledContext:
         """Compile history with an additional hard atomic-unit budget."""
+        return self._bound(self._prepare(history), max_estimated_tokens)
+
+    def _bound(
+        self, trajectory: CompactedTrajectory, max_estimated_tokens: int,
+    ) -> CompiledContext:
         dynamic_budget = ContextBudget(max_estimated_tokens)
-        trajectory = self._prepare(history)
         normal_start, normal_budget = self._selection(trajectory)
         effective_budget = dynamic_budget.max_estimated_tokens
         if normal_budget is not None:
@@ -362,6 +380,123 @@ class TokenBudgetContextBuilder(ContextBuilder):
             ),
             self.budget.max_estimated_tokens,
         )
+
+
+@dataclass(frozen=True)
+class WorkingSet:
+    active: frozenset[int]
+    obsolete: frozenset[int]
+
+
+class WorkingSetContextBuilder(TokenBudgetContextBuilder):
+    """Select projected units by recency and relevance, then restore source order."""
+
+    strategy = "WorkingSet"
+
+    def __init__(
+        self, budget: ContextBudget,
+        select: Callable[[Sequence[ModelContextUnit]], WorkingSet],
+        *, tool_result_projector: ToolResultProjector | None = None,
+    ) -> None:
+        super().__init__(budget, tool_result_projector=tool_result_projector,
+                         trajectory_compactor=IdentityTrajectoryCompactor())
+        self.select = select
+
+    def _compile_prepared(self, trajectory: CompactedTrajectory) -> CompiledContext:
+        return self._bound(trajectory, self.budget.max_estimated_tokens)
+
+    def _bound(self, trajectory: CompactedTrajectory, max_estimated_tokens: int) -> CompiledContext:
+        limit = min(ContextBudget(max_estimated_tokens).max_estimated_tokens,
+                    self.budget.max_estimated_tokens)
+        units = trajectory.units
+        working = self.select(units)
+        if units and units[-1].estimated_tokens > limit:
+            raise ContextBudgetExceeded("Newest indivisible context unit exceeds history budget.")
+        # Protect recent observations first, skipping obsolete versions. The
+        # newest unit is mandatory even when larger than the recent allowance.
+        remaining = limit
+        kept = set()
+        active_cost = sum(units[i].estimated_tokens for i in working.active)
+        # Shrink the optional recent window when that saves a full working set.
+        allowance = min(limit // 3, max(0, limit - active_cost))
+        for i in reversed(range(len(units))):
+            if i in working.obsolete and i != len(units) - 1:
+                continue
+            cost = units[i].estimated_tokens
+            if kept and limit - remaining + cost > allowance:
+                break
+            kept.add(i)
+            remaining -= cost
+        recent_count = len(kept)
+        recent_tokens = limit - remaining
+        # Under pressure preserve the freshest observation, then maximize
+        # whole-file coverage. Equal costs prefer more recent evidence.
+        candidates = working.active - kept
+        if candidates:
+            freshest = max(working.active)
+            for i in sorted(candidates, key=lambda i: (
+                i != freshest, units[i].estimated_tokens, -i,
+            )):
+                if units[i].estimated_tokens <= remaining:
+                    kept.add(i)
+                    remaining -= units[i].estimated_tokens
+        for i in reversed(range(len(units))):
+            if i in kept or i in working.obsolete or i in working.active:
+                continue
+            if units[i].estimated_tokens <= remaining:
+                kept.add(i)
+                remaining -= units[i].estimated_tokens
+            elif _is_user_message(units[i]):
+                break
+        selected = tuple(unit for i, unit in enumerate(units) if i in kept)
+        compiled = _compiled_context(trajectory, start=0, strategy=self.strategy,
+                                     history_token_budget=limit, selected_units=selected)
+        compiled.recent_raw_units = recent_count
+        compiled.recent_raw_estimated_tokens = recent_tokens
+        compiled.working_set_retained = len(working.active & kept)
+        compiled.working_set_evicted = len(working.active - kept)
+        compiled.working_set_obsolete = len(working.obsolete - kept)
+        # Only omitted, still-current observations are safe summary sources.
+        compiled.summary_indices = tuple(sorted(working.active - kept))
+        return compiled
+
+
+class RunContext:
+    """Reuse closed projected units within a run, reselecting the window each step.
+
+    Agent preflights IDs across batches and appends only complete pairs after
+    the initial user message. Custom builders keep their public compile hooks.
+    """
+
+    def __init__(self, builder: ContextBuilder, *, reuse_compaction: bool = True):
+        self._cache: dict[int, tuple[ModelContextUnit, int]] | None = (
+            {} if reuse_compaction and type(builder.token_estimator) is ApproximateTokenEstimator
+            else None
+        )
+        self.builder = builder
+        self.units: list[ModelContextUnit] = []
+        self.trajectory: CompactedTrajectory | None = None
+
+    def compile(self, history: list[AgentItem], cursor: int) -> CompiledContext:
+        builder = self.builder
+        builtins = (ContextBuilder, RecentContextBuilder, TokenBudgetContextBuilder,
+                    WorkingSetContextBuilder)
+        compactors = (DeterministicToolTrajectoryCompactor, IdentityTrajectoryCompactor)
+        if type(builder) not in builtins or type(builder.trajectory_compactor) not in compactors:
+            return builder.compile(history)
+        if not cursor:
+            self.units.clear()
+            if self._cache is not None:
+                self._cache.clear()
+        if cursor < len(history):
+            self.units.extend(builder._project(history[cursor:]))
+        self.trajectory = builder._compact(self.units, self._cache)
+        return builder._compile_prepared(self.trajectory)
+
+    def bounded(self, history: list[AgentItem], limit: int) -> CompiledContext:
+        if self.trajectory is None:
+            return self.builder.compile_bounded(history, limit)
+        return self.builder._bound(self.trajectory, limit)
 
 
 def _budgeted_start(
@@ -500,6 +635,8 @@ def _project_context_units(
                 content=item.content,
                 call_id=item.call_id,
                 is_error=item.is_error,
+                exit_code=item.exit_code,
+                confirmed_paths=item.confirmed_paths,
             )
             projected = projector.project(projection_input)
             _validate_projected_tool_result(item, projected)
@@ -543,6 +680,8 @@ def _validate_projected_tool_result(
         projected.name != raw.name
         or projected.call_id != raw.call_id
         or projected.is_error is not raw.is_error
+        or projected.exit_code != raw.exit_code
+        or projected.confirmed_paths != raw.confirmed_paths
     ):
         raise ContextCompileError(
             "ToolResultProjector must preserve name, call_id, "
@@ -561,9 +700,11 @@ def _compiled_context(
     start: int,
     strategy: str,
     history_token_budget: int | None = None,
+    selected_units: tuple[ModelContextUnit, ...] | None = None,
 ) -> CompiledContext:
     units = trajectory.units
-    selected_units = units[start:]
+    if selected_units is None:
+        selected_units = units[start:]
     total_units = sum(unit.source_unit_count for unit in units)
     included_units = sum(
         unit.source_unit_count for unit in selected_units

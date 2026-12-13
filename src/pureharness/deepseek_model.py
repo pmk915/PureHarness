@@ -11,7 +11,9 @@ from pureharness.model import (
     ContextWindowExceededError,
     MalformedModelOutputError,
     ModelError,
+    RecoverableModelError,
     ModelOutput,
+    ModelUsage,
 )
 from pureharness.tools import Tool
 
@@ -20,14 +22,18 @@ class DeepSeekModel:
     def __init__(
         self,
         model: str = "deepseek-v4-flash",
+        *,
+        max_output_tokens: int | None = None,
     ):
         self.model = model
+        self.max_output_tokens = max_output_tokens
         api_key = os.environ.get("DEEPSEEK_API_KEY")
         if not api_key:
             raise ModelError("DEEPSEEK_API_KEY is not set.")
 
         self.client = OpenAI(
             api_key=api_key,
+            max_retries=0,
             base_url="https://api.deepseek.com",
         )
 
@@ -36,6 +42,7 @@ class DeepSeekModel:
         messages: list[AgentItem],
         tools: list[Tool],
     ) -> ModelOutput:
+        self.last_usage = ModelUsage()
         input_items = [
             self._convert_input_item(item)
             for item in messages
@@ -57,6 +64,8 @@ class DeepSeekModel:
                 input=input_items,
                 tools=tool_schemas,
                 tool_choice="auto",
+                **({"max_output_tokens": self.max_output_tokens}
+                   if getattr(self, "max_output_tokens", None) is not None else {}),
                 reasoning={
                     "effort": "none",
                 },
@@ -70,12 +79,22 @@ class DeepSeekModel:
             raise ModelError(
                 f"DeepSeek request failed: {exc}"
             ) from exc
+        except (openai.APIConnectionError, openai.RateLimitError,
+                openai.InternalServerError) as exc:
+            raise RecoverableModelError("Transient provider failure.") from exc
         except openai.APIError as exc:
             raise ModelError(
                 f"DeepSeek request failed: {exc}"
             ) from exc
 
 
+        usage = getattr(response, "usage", None)
+        details = getattr(usage, "input_tokens_details", None)
+        self.last_usage = ModelUsage(
+            input_tokens=getattr(usage, "input_tokens", None),
+            output_tokens=getattr(usage, "output_tokens", None),
+            cached_input_tokens=getattr(details, "cached_tokens", None),
+        )
         tool_calls = []
 
         for item in response.output:
@@ -93,6 +112,8 @@ class DeepSeekModel:
                         "DeepSeek tool arguments must be a JSON object."
                     )
 
+                if not isinstance(item.call_id, str) or not item.call_id:
+                    raise MalformedModelOutputError("Missing provider call ID.")
                 tool_calls.append(
                     ToolCall(
                         name=item.name,

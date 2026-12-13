@@ -2,7 +2,7 @@ import json
 import shutil
 
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,6 +10,7 @@ from typing import ClassVar
 
 from pureharness.agent import Agent
 from pureharness.coding_tools import create_coding_tools
+from pureharness.coding_working_set import coding_working_set
 from pureharness.completion import (
     CompletionPolicy,
     default_coding_completion_policy,
@@ -18,6 +19,7 @@ from pureharness.context import (
     ContextBudget,
     ContextBuilder,
     TokenBudgetContextBuilder,
+    WorkingSetContextBuilder,
 )
 from pureharness.execution import (
     ExecutionBackend,
@@ -27,6 +29,8 @@ from pureharness.execution import (
 )
 from pureharness.model import Model
 from pureharness.run_record import RunRecord, run_record_end_reasons
+from pureharness.runtime import ExecutionBudget
+from pureharness.semantic_summary import SummaryPolicy
 from pureharness.skills import Skill, default_coding_skills, normalize_skills
 from pureharness.tool_result_projection import (
     DeterministicToolResultProjector,
@@ -55,7 +59,7 @@ DEFAULT_VERIFICATION_TIMEOUT_SECONDS = 30.0
 DEFAULT_VERIFICATION_PREVIEW_CHARS = 2_000
 TRUSTED_VERIFIER_PLACEHOLDER = "{trusted_verifier}"
 
-_CONTEXT_STRATEGIES = frozenset({"full_history", "token_budget"})
+_CONTEXT_STRATEGIES = frozenset({"full_history", "token_budget", "working_set"})
 _COMPONENT_MODES = frozenset({"identity", "deterministic"})
 _TOOL_SELECTION_MODES = frozenset({"all", "static"})
 
@@ -205,9 +209,9 @@ class BenchmarkConfig:
             raise ValueError(
                 f"Unsupported context strategy: {self.context_strategy!r}"
             )
-        if self.tool_result_projection not in _COMPONENT_MODES:
+        if self.tool_result_projection not in _COMPONENT_MODES | {"short"}:
             raise ValueError(
-                "tool_result_projection must be identity or deterministic"
+                "tool_result_projection must be identity, short or deterministic"
             )
         if self.trajectory_compaction not in _COMPONENT_MODES:
             raise ValueError(
@@ -219,7 +223,9 @@ class BenchmarkConfig:
             raise ValueError("tool_selection must be all or static")
         _validate_positive_int("max_steps", self.max_steps)
 
-        if self.context_strategy == "token_budget":
+        if self.context_strategy == "working_set" and self.trajectory_compaction != "identity":
+            raise ValueError("Working sets select projected units before trajectory compaction")
+        if self.context_strategy in ("token_budget", "working_set"):
             _validate_positive_int(
                 "history_token_budget",
                 self.history_token_budget,
@@ -232,8 +238,15 @@ class BenchmarkConfig:
     def create_context_builder(self) -> ContextBuilder:
         if self.tool_result_projection == "identity":
             projector = IdentityToolResultProjector()
+        elif self.tool_result_projection == "short":
+            projector = DeterministicToolResultProjector(max_chars=1450, head_chars=650, tail_chars=450)
         else:
             projector = DeterministicToolResultProjector()
+
+        if self.context_strategy == "working_set":
+            assert self.history_token_budget is not None
+            return WorkingSetContextBuilder(ContextBudget(self.history_token_budget),
+                                            coding_working_set, tool_result_projector=projector)
 
         if self.trajectory_compaction == "identity":
             compactor = IdentityTrajectoryCompactor()
@@ -267,6 +280,19 @@ class BenchmarkConfig:
             return AllToolsSelector()
 
         return StaticToolSelector(task.selective_tool_names)
+
+
+def context_ablation_configs(
+    *, history_token_budget: int = DEFAULT_BENCHMARK_HISTORY_TOKEN_BUDGET,
+    max_steps: int = 10,
+) -> tuple[BenchmarkConfig, ...]:
+    """Hold the budget and tool set fixed while enabling one feature at a time."""
+    _, budget, engineered, _ = default_benchmark_configs(
+        history_token_budget=history_token_budget, max_steps=max_steps,
+    )
+    projected = replace(budget, config_id="projection", tool_result_projection="deterministic")
+    compacted = replace(projected, config_id="compaction", trajectory_compaction="deterministic")
+    return budget, projected, compacted, engineered
 
 
 def default_benchmark_configs(
@@ -516,6 +542,12 @@ class BenchmarkRunner:
         self,
         model_factory: ModelFactory,
         *,
+        agent_backend_factory: Callable[[Path], ExecutionBackend] | None = None,
+        execution_budget: ExecutionBudget | None = None,
+        incremental_context: bool = True,
+        budget_advisory: bool = False,
+        summary_policy: SummaryPolicy | None = None,
+        state_after_history: bool = False,
         verification_backend: ExecutionBackend | None = None,
         verification_timeout_seconds: float = (
             DEFAULT_VERIFICATION_TIMEOUT_SECONDS
@@ -542,6 +574,12 @@ class BenchmarkRunner:
         )
 
         self.model_factory = model_factory
+        self.agent_backend_factory = agent_backend_factory
+        self.execution_budget = execution_budget
+        self.incremental_context = incremental_context
+        self.budget_advisory = budget_advisory
+        self.summary_policy = summary_policy
+        self.state_after_history = state_after_history
         self.verification_backend = (
             verification_backend
             if verification_backend is not None
@@ -626,7 +664,12 @@ class BenchmarkRunner:
                 ) from exc
 
             registry = ToolRegistry()
-            agent_backend = LocalExecutionBackend()
+            agent_backend = (
+                self.agent_backend_factory(workspace)
+                if self.agent_backend_factory is not None else LocalExecutionBackend()
+            )
+            if agent_backend is None:
+                raise BenchmarkError("Agent backend factory returned None")
             for tool in create_coding_tools(
                 workspace,
                 execution_backend=agent_backend,
@@ -647,7 +690,9 @@ class BenchmarkRunner:
                 tools=registry,
                 tool_executor=ToolExecutor(
                     registry,
-                    precondition=WorkspaceDiscipline(workspace),
+                    precondition=WorkspaceDiscipline(
+                        workspace, confirm_after_command=isinstance(context_builder, WorkingSetContextBuilder),
+                    ),
                 ),
                 max_steps=config.max_steps,
                 context_builder=context_builder,
@@ -656,6 +701,11 @@ class BenchmarkRunner:
                 run_id_factory=self.run_id_factory,
                 skills=self.skills,
                 completion_policy=self.completion_policy,
+                execution_budget=self.execution_budget,
+                incremental_context=self.incremental_context,
+                budget_advisory=self.budget_advisory,
+                summary_policy=self.summary_policy,
+                state_after_history=self.state_after_history,
             )
             agent_error_type: str | None = None
 

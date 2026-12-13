@@ -1,3 +1,4 @@
+from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -19,7 +20,10 @@ def match_tool_interactions(
 ) -> tuple[ToolInteraction, ...]:
     """Match results to earlier calls using the canonical history rules."""
     calls: list[ToolCall] = []
-    matched_call_indexes: set[int] = set()
+    # Insertion-ordered indexes preserve first compatible legacy matches.
+    by_name: dict[str, OrderedDict[int, None]] = {}
+    anonymous: dict[str, OrderedDict[int, None]] = {}
+    by_id: dict[str, int] = {}
     call_ids: set[str] = set()
     interactions: list[ToolInteraction] = []
 
@@ -34,18 +38,23 @@ def match_tool_interactions(
 
                 call_ids.add(item.call_id)
 
+            index = len(calls)
             calls.append(item)
+            by_name.setdefault(item.name, OrderedDict())[index] = None
+            if item.call_id is None:
+                anonymous.setdefault(item.name, OrderedDict())[index] = None
+            else:
+                by_id[item.call_id] = index
             continue
 
-        match = next(
-            (
-                index
-                for index, call in enumerate(calls)
-                if index not in matched_call_indexes
-                and _tool_result_matches(call, item)
-            ),
-            None,
-        )
+        if item.call_id is None:
+            match = next(iter(by_name.get(item.name, {})), None)
+        else:
+            match = next(iter(anonymous.get(item.name, {})), None)
+            exact = by_id.get(item.call_id)
+            if exact is not None and calls[exact].name == item.name:
+                if match is None or exact < match:
+                    match = exact
 
         if match is None:
             raise ToolHistoryError(
@@ -53,7 +62,12 @@ def match_tool_interactions(
                 f"execution group: {item.name!r}."
             )
 
-        matched_call_indexes.add(match)
+        call = calls[match]
+        del by_name[call.name][match]
+        if call.call_id is None:
+            del anonymous[call.name][match]
+        else:
+            del by_id[call.call_id]
         interactions.append(
             ToolInteraction(
                 call=calls[match],
@@ -62,16 +76,3 @@ def match_tool_interactions(
         )
 
     return tuple(interactions)
-
-
-def _tool_result_matches(
-    call: ToolCall,
-    result: ToolResult,
-) -> bool:
-    if call.name != result.name:
-        return False
-
-    if call.call_id is None or result.call_id is None:
-        return True
-
-    return call.call_id == result.call_id

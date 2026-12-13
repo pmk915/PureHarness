@@ -109,3 +109,53 @@ that success generalizes beyond these fixtures. The benchmark harness does not
 automatically rerun failed cases; configured repetitions are separate trials.
 Within each case, the Agent's bounded model-request retries and context recovery
 still apply.
+
+## Offline context ablation
+
+Run from the repository root with the original Harbor jobs present locally.
+The public receipts alone contain insufficient data to reconstruct tool pairs.
+
+```bash
+.venv/bin/python -m scripts.context_ablation benchmarks/external/receipts/*.json --repeats 3
+```
+
+The script checks each RunRecord digest and run ID against its receipt. It
+uses the fixed user message `Recorded task` because the original prompt is
+absent. It appends recorded tool pairs in execution order without invoking
+models, tools, policies or verifiers. It omits Skills, schemas, ephemeral
+guidance and provider serialization. JSONL output contains aggregate measures
+and receipt filenames. Keep the underlying jobs private.
+
+The timing experiment fixes the engineered context configuration and rotates
+the order of three implementations. It checks the complete TaskState, rendered
+state and CompiledContext for equality at every recorded step. Full rebuild
+uses the current Session snapshot, reducer and compiler, not a historical
+checkout. Incremental reuses the prefix and projected units. Cached also
+reuses deterministic representations of old tool units within a run. All
+three reselect the recent window and apply the history budget. Timings include
+snapshot preparation, reduction, compilation and state rendering. They exclude
+input loading, equality checks, history appends, model calls and tool execution.
+
+Local sample with an 8,000 estimated-token history budget. Each cell is median
+elapsed milliseconds for one entire trajectory across three passes.
+
+| Receipt | Steps | Full rebuild | Incremental | Cached |
+|---|---:|---:|---:|---:|
+| regex-log | 10 | 1.253 | 0.447 | 0.454 |
+| sqlite-db-truncate | 113 | 222.145 | 91.293 | 15.803 |
+| MIPS baseline | 300 | 2621.752 | 624.963 | 105.946 |
+| MIPS advisory | 300 | 2575.491 | 716.222 | 97.783 |
+| MIPS advisory repeat 2 | 300 | 2655.520 | 621.780 | 103.699 |
+
+All 1,023 comparisons agreed. Long MIPS traces dominate this sample. The
+shortest trace showed no measurable benefit from caching old units.
+
+The separate component comparison holds the recorded actions fixed.
+Budget-only compilation overflowed at 36 prefixes. ToolResult projection
+reduced that count to zero. Each overflow is counted independently and later
+prefixes are still evaluated. Adding trajectory compaction reduced cumulative
+dropped units from 189,988 to 98,317. A dropped unit may count at many steps.
+Among the 1,018 adjacent request pairs, placing changing state after history
+increased the sum of identical leading items from 0 to 21,928. This is a
+message-level proxy with constant Skills excluded. Actual provider cache
+usage, billing, semantic retention and task success require separate trials.

@@ -7,7 +7,12 @@ from pureharness.evaluation.trajectory import Trajectory
 
 
 def task_success_score(trajectory: Trajectory) -> float:
-    """Return 1.0 only for a successfully completed trajectory."""
+    """Compatibility alias for protocol completion only."""
+    return protocol_completion_score(trajectory)
+
+
+def protocol_completion_score(trajectory: Trajectory) -> float:
+    """Whether a final message was accepted, independent of the oracle."""
 
     _validate_trajectory(trajectory)
     return 1.0 if trajectory.completed else 0.0
@@ -48,6 +53,10 @@ class TrajectoryMetrics:
     step_efficiency_score: float
     tool_reliability_score: float
     recovery_score: float | None = None
+
+    @property
+    def protocol_completion_score(self) -> float:
+        return self.task_success_score
 
     def __post_init__(self) -> None:
         for name in (

@@ -1,0 +1,399 @@
+{
+  "model": "deepseek-v4-flash",
+  "history_budget": 600,
+  "orders": {
+    "long_horizon": [
+      "BW",
+      "WB"
+    ]
+  },
+  "total": {
+    "attempts": 28,
+    "input_tokens": 44383,
+    "cached_input_tokens": 28800,
+    "output_tokens": 2039,
+    "estimated_usd": 0.00364725
+  },
+  "cases": [
+    {
+      "task": "long_horizon",
+      "arm": "B",
+      "runs": 2,
+      "successes": 0,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "max_steps_exceeded",
+        "max_steps_exceeded"
+      ],
+      "main": {
+        "attempts": 16,
+        "input_tokens": 25127,
+        "cached_input_tokens": 16640,
+        "output_tokens": 981,
+        "estimated_usd": 0.00191157
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "max_steps_exceeded",
+          "task_success": false,
+          "oracle_exit_code": 1,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 10,
+          "successful_edit_calls": 0,
+          "failed_edit_calls": 0,
+          "last_marked_check": null,
+          "marked_checks_since_last_edit": null,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 0,
+              "unchanged": true
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 3,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 4,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 2,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 5,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 6,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 7,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 8,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 9,
+              "unchanged": true
+            }
+          ]
+        },
+        {
+          "end_reason": "max_steps_exceeded",
+          "task_success": false,
+          "oracle_exit_code": 1,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 10,
+          "successful_edit_calls": 0,
+          "failed_edit_calls": 0,
+          "last_marked_check": null,
+          "marked_checks_since_last_edit": null,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "run_command",
+              "error": false,
+              "verification": false,
+              "exit_code": 0
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 0,
+              "unchanged": true
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 3,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 5,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 4,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 7,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 8,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 6,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 9,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 10,
+              "unchanged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "long_horizon",
+      "arm": "W",
+      "runs": 2,
+      "successes": 2,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "completed",
+        "completed"
+      ],
+      "main": {
+        "attempts": 12,
+        "input_tokens": 19256,
+        "cached_input_tokens": 12160,
+        "output_tokens": 1058,
+        "estimated_usd": 0.00173568
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "completed",
+          "task_success": true,
+          "oracle_exit_code": 0,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 2,
+          "successful_edit_calls": 2,
+          "failed_edit_calls": 0,
+          "last_marked_check": "zero",
+          "marked_checks_since_last_edit": 2,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": false
+            },
+            {
+              "step": 2,
+              "tool": "run_command",
+              "error": false,
+              "verification": true,
+              "exit_code": 0
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 4,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 0,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 6,
+              "tool": "run_command",
+              "error": false,
+              "repeat_of": 5,
+              "unchanged": true,
+              "verification": true,
+              "exit_code": 0
+            }
+          ]
+        },
+        {
+          "end_reason": "completed",
+          "task_success": true,
+          "oracle_exit_code": 0,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 0,
+          "successful_edit_calls": 1,
+          "failed_edit_calls": 0,
+          "last_marked_check": "zero",
+          "marked_checks_since_last_edit": 1,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": false
+            },
+            {
+              "step": 2,
+              "tool": "run_command",
+              "error": false,
+              "verification": true,
+              "exit_code": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

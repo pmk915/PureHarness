@@ -19,15 +19,20 @@ from pureharness.benchmark import (
     load_benchmark_tasks,
 )
 from pureharness.coding_tools import create_coding_tools
-from pureharness.completion import default_coding_completion_policy
+from pureharness.coding_working_set import coding_working_set
+from pureharness.completion import FreshVerificationPolicy, default_coding_completion_policy
 from pureharness.context import (
     ContextBudget,
     ContextBuilder,
     ContextLimits,
     TokenBudgetContextBuilder,
+    WorkingSetContextBuilder,
 )
 from pureharness.deepseek_model import DeepSeekModel
 from pureharness.events import AgentEvent
+from pureharness.evaluation.repetition import inspect_repetition
+from pureharness.execution import DockerExecutionBackend
+from pureharness.semantic_summary import SummaryPolicy
 from pureharness.experiment import (
     ExperimentRunner,
     summarize_experiment,
@@ -269,6 +274,30 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument("prompt")
     run_parser.add_argument(
+        "--docker-commands", action="store_true",
+        help="Run command and Git tools in Docker and omit background process tools.",
+    )
+    run_parser.add_argument(
+        "--working-set", action="store_true",
+        help="Prioritize current file reads within --history-token-budget.",
+    )
+    run_parser.add_argument(
+        "--summary-model", help="Opt in to sending dropped tool evidence to this model.",
+    )
+    run_parser.add_argument(
+        "--state-after-history", action="store_true",
+        help="Experiment with placing changing guidance after the history.",
+    )
+    run_parser.add_argument(
+        "--fresh-verification", action="store_true",
+        help="Recheck edits once and reserve the final inference for an answer without tools.",
+    )
+    guidance = run_parser.add_mutually_exclusive_group()
+    guidance.add_argument(
+        "--budget-advisory", action="store_true",
+        help="Show remaining limits after two unchanged read-only steps.",
+    )
+    guidance.add_argument(
         "--stagnation-advisory",
         action="store_true",
         help="Enable bounded ephemeral guidance for observed stagnation.",
@@ -317,7 +346,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Inspect a serialized RunRecord JSON file.",
     )
     inspect_parser.add_argument("record", type=Path)
-    inspect_parser.add_argument(
+    inspect_format = inspect_parser.add_mutually_exclusive_group()
+    inspect_format.add_argument(
+        "--repetition", action="store_true",
+        help="Emit offline coding repetition evidence as JSON.",
+    )
+    inspect_format.add_argument(
         "--json",
         action="store_true",
         dest="json_output",
@@ -425,6 +459,7 @@ def main(
                 arguments.record,
                 output_fn,
                 as_json=arguments.json_output,
+                repetition=arguments.repetition,
             )
         if arguments.command == "benchmark":
             return _run_benchmark(arguments, factory, output_fn)
@@ -785,7 +820,13 @@ def _run_once(
         if context_limits is not None
         else {}
     )
-    if arguments.history_token_budget is not None:
+    if arguments.working_set:
+        if arguments.history_token_budget is None:
+            raise CLIError("--working-set requires --history-token-budget")
+        context_arguments["context_builder"] = WorkingSetContextBuilder(
+            ContextBudget(arguments.history_token_budget), coding_working_set
+        )
+    elif arguments.history_token_budget is not None:
         context_arguments["context_builder"] = TokenBudgetContextBuilder(
             ContextBudget(max_estimated_tokens=arguments.history_token_budget)
         )
@@ -794,6 +835,18 @@ def _run_once(
         if execution_budget is not None
         else {}
     )
+    if arguments.summary_model:
+        if not context_limits and not arguments.history_token_budget:
+            raise CLIError("--summary-model needs a history budget or context limits")
+        context_arguments["summary_policy"] = SummaryPolicy(model_factory(arguments.summary_model))
+    if arguments.fresh_verification:
+        context_arguments["fresh_verification"] = True
+    if arguments.budget_advisory:
+        context_arguments["budget_advisory"] = True
+    if arguments.state_after_history:
+        context_arguments["state_after_history"] = True
+    if arguments.docker_commands:
+        context_arguments["docker_commands"] = True
     agent = _create_agent(
         workspace,
         model_factory(arguments.model),
@@ -837,6 +890,7 @@ def _inspect_record(
     output_fn: OutputFunction,
     *,
     as_json: bool = False,
+    repetition: bool = False,
 ) -> int:
     try:
         value = path.read_text(encoding="utf-8")
@@ -846,6 +900,9 @@ def _inspect_record(
     except RunRecordSerializationError as exc:
         raise CLIError(f"Invalid RunRecord: {exc}") from exc
 
+    if repetition:
+        output_fn(dumps_wire(inspect_repetition(record)))
+        return 0
     if as_json:
         output_fn(dumps_wire(run_record_to_wire(record)))
         return 0
@@ -946,14 +1003,28 @@ def _create_agent(
     context_limits: ContextLimits | None = None,
     execution_budget: ExecutionBudget | None = None,
     stagnation_advisory: bool = False,
+    budget_advisory: bool = False,
+    fresh_verification: bool = False,
+    docker_commands: bool = False,
+    summary_policy: SummaryPolicy | None = None,
+    state_after_history: bool = False,
 ) -> Agent:
     registry = ToolRegistry()
-    for tool in create_coding_tools(workspace):
+    tools = (
+        create_coding_tools(workspace, execution_backend=DockerExecutionBackend(workspace))
+        if docker_commands else create_coding_tools(workspace)
+    )
+    for tool in tools:
+        if docker_commands and tool.name in {"start_process", "poll_process", "stop_process"}:
+            continue
         registry.register(tool)
     tool_executor = ToolExecutor(
         registry,
         approval_handler=approval_handler,
-        precondition=WorkspaceDiscipline(workspace),
+        precondition=WorkspaceDiscipline(
+            workspace, require_visible_read=True,
+            confirm_after_command=isinstance(context_builder, WorkingSetContextBuilder),
+        ),
     )
     return Agent(
         model=model,
@@ -971,8 +1042,13 @@ def _create_agent(
         context_limits=context_limits,
         execution_budget=execution_budget,
         skills=default_coding_skills(),
-        completion_policy=default_coding_completion_policy(),
+        completion_policy=(
+            FreshVerificationPolicy() if fresh_verification else default_coding_completion_policy()
+        ),
         stagnation_advisory=stagnation_advisory,
+        budget_advisory=budget_advisory,
+        summary_policy=summary_policy,
+        state_after_history=state_after_history,
     )
 
 

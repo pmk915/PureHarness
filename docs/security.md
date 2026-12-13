@@ -23,7 +23,7 @@ ToolExecutor.
 
 `ExecutionBackend` controls where and how an authorized command runs:
 
-- `LocalExecutionBackend` launches a host subprocess, inherits the host
+- `LocalExecutionBackend` launches a host subprocess, passes a limited
   environment, and provides no isolation. Use it only for trusted local work.
 - `DockerExecutionBackend` applies a constrained container configuration and
   does not expose network or secrets by default. It reduces host exposure, but
@@ -43,8 +43,21 @@ state and must not cause automatic retry.
 
 The DeepSeek adapter reads `DEEPSEEK_API_KEY` in the client process. Secrets
 must not be copied into Agent workspaces or untrusted execution environments.
-The local backend inherits the host environment, so it should not run hostile
-commands in a process containing sensitive environment variables.
+Local commands and background jobs receive an allowlist of process settings
+including PATH, HOME, locale and temporary directories. API credentials are
+excluded from that list. Child processes still have the caller's filesystem
+permissions and may access credentials on disk. Keep secret files outside
+any workspace exposed to a model.
+
+One-shot `run --docker-commands` uses Docker for command and Git tools and
+omits background process tools. It never falls back to local commands on
+Docker failure. File tools and the writable workspace remain on the host.
+Keep the workspace disposable and free of credentials. The flag does not
+isolate the CLI or benchmark verifier.
+
+Optional semantic summarization sends raw historical tool arguments and
+results to the chosen summary model. Only enable it when that provider is
+trusted with the original data, including text omitted from projected results.
 
 The Docker backend's default configuration does not forward host environment
 variables, credentials, network access, or arbitrary host paths. Changing
@@ -74,7 +87,7 @@ untrusted.
 ## Current limitations
 
 - ToolPolicy does not parse or classify command arguments.
-- Local execution is not sandboxed and inherits the process environment.
+- Local execution retains host privileges even with a filtered environment.
 - Docker is a practical isolation adapter, not a perfect security boundary.
 - Approval supports only allow-once or deny; there are no remembered trust
   rules, remote approval, durable pending queue, RBAC, or multi-tenant

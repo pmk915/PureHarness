@@ -13,6 +13,7 @@ RunEndReason = Literal[
     "context_error",
     "tool_selection_error",
     "execution_budget_exceeded",
+    "runtime_error",
     "interrupted",
 ]
 
@@ -27,7 +28,7 @@ RUN_END_REASONS_V1 = frozenset(
     }
 )
 RUN_END_REASONS_V2 = RUN_END_REASONS_V1 | frozenset(
-    {"execution_budget_exceeded"}
+    {"execution_budget_exceeded", "runtime_error"}
 )
 RUN_END_REASONS = RUN_END_REASONS_V2
 
@@ -299,6 +300,8 @@ def _serialize_tool_result(result: ToolResult) -> dict[str, object]:
         "content": result.content,
         "call_id": result.call_id,
         "is_error": result.is_error,
+        **({"confirmed_paths": list(result.confirmed_paths)} if result.confirmed_paths else {}),
+        **({"exit_code": result.exit_code} if result.exit_code is not None else {}),
     }
 
 
@@ -324,6 +327,10 @@ def _deserialize_tool_call(data: dict[str, object]) -> ToolCall:
 
 
 def _deserialize_tool_result(data: dict[str, object]) -> ToolResult:
+    if "confirmed_paths" in data and not isinstance(data["confirmed_paths"], list):
+        raise ValueError("confirmed_paths must be a list")
+    if "exit_code" in data and type(data["exit_code"]) is not int:
+        raise RunTraceSerializationError("ToolResult exit_code must be int.")
     is_error = data["is_error"]
     if not isinstance(is_error, bool):
         raise RunTraceSerializationError(
@@ -335,6 +342,8 @@ def _deserialize_tool_result(data: dict[str, object]) -> ToolResult:
         content=_require_string(data, "content"),
         call_id=_optional_string(data, "call_id"),
         is_error=is_error,
+        confirmed_paths=tuple(data.get("confirmed_paths", ())),
+        exit_code=data.get("exit_code"),
     )
 
 

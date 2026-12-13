@@ -7,7 +7,7 @@ import pureharness
 
 
 def test_package_import():
-    assert pureharness.__version__ == "0.1.0"
+    assert pureharness.__version__ == "0.2.0"
 
 
 from pureharness.messages import ToolCall

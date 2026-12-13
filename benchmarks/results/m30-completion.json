@@ -1,0 +1,684 @@
+{
+  "model": "deepseek-v4-flash",
+  "history_budget": 600,
+  "orders": {
+    "large_output": [
+      "WF"
+    ],
+    "long_horizon": [
+      "WF"
+    ],
+    "multi_file": [
+      "FW"
+    ]
+  },
+  "total": {
+    "attempts": 43,
+    "input_tokens": 80356,
+    "cached_input_tokens": 51328,
+    "output_tokens": 4143,
+    "estimated_usd": 0.006993984
+  },
+  "cases": [
+    {
+      "task": "large_output",
+      "arm": "F",
+      "runs": 1,
+      "successes": 1,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "completed"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 15025,
+        "cached_input_tokens": 9088,
+        "output_tokens": 562,
+        "estimated_usd": 0.001255014
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "completed",
+          "task_success": true,
+          "oracle_exit_code": 0,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 1,
+          "successful_edit_calls": 1,
+          "failed_edit_calls": 0,
+          "last_marked_check": "zero",
+          "marked_checks_since_last_edit": 2,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "run_command",
+              "error": false,
+              "verification": false,
+              "exit_code": 0
+            },
+            {
+              "step": 0,
+              "tool": "search_text",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 3,
+              "unchanged": false
+            },
+            {
+              "step": 4,
+              "tool": "run_command",
+              "error": false,
+              "verification": true,
+              "exit_code": 0
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 2,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "run_command",
+              "error": false,
+              "repeat_of": 7,
+              "unchanged": true,
+              "verification": true,
+              "exit_code": 0
+            }
+          ],
+          "repetition_evidence": {
+            "repeated_actions": {
+              "exploration": 0,
+              "verification_zero": 1,
+              "verification_nonzero": 0
+            },
+            "stagnation_spans": []
+          },
+          "completion_hints": [
+            {
+              "attempt": 6,
+              "kind": "evidence"
+            },
+            {
+              "attempt": 7,
+              "kind": "evidence"
+            },
+            {
+              "attempt": 8,
+              "kind": "evidence"
+            }
+          ],
+          "reserved_answer_steps": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "task": "large_output",
+      "arm": "W",
+      "runs": 1,
+      "successes": 1,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "completed"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 15814,
+        "cached_input_tokens": 10368,
+        "output_tokens": 718,
+        "estimated_usd": 0.001278804
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "completed",
+          "task_success": true,
+          "oracle_exit_code": 0,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 2,
+          "successful_edit_calls": 1,
+          "failed_edit_calls": 0,
+          "last_marked_check": "zero",
+          "marked_checks_since_last_edit": 1,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "run_command",
+              "error": false,
+              "verification": false,
+              "exit_code": 0
+            },
+            {
+              "step": 0,
+              "tool": "search_text",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "run_command",
+              "error": false,
+              "verification": true,
+              "exit_code": 0
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 3,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 2,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 6,
+              "unchanged": false
+            },
+            {
+              "step": 6,
+              "tool": "run_command",
+              "error": false,
+              "repeat_of": 5,
+              "unchanged": false,
+              "verification": true,
+              "exit_code": 0
+            }
+          ],
+          "repetition_evidence": {
+            "repeated_actions": {
+              "exploration": 0,
+              "verification_zero": 0,
+              "verification_nonzero": 0
+            },
+            "stagnation_spans": []
+          },
+          "completion_hints": [],
+          "reserved_answer_steps": []
+        }
+      ]
+    },
+    {
+      "task": "long_horizon",
+      "arm": "F",
+      "runs": 1,
+      "successes": 1,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "completed"
+      ],
+      "main": {
+        "attempts": 7,
+        "input_tokens": 12043,
+        "cached_input_tokens": 7168,
+        "output_tokens": 751,
+        "estimated_usd": 0.001203354
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "completed",
+          "task_success": true,
+          "oracle_exit_code": 0,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 0,
+          "successful_edit_calls": 3,
+          "failed_edit_calls": 0,
+          "last_marked_check": "zero",
+          "marked_checks_since_last_edit": 1,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": false
+            },
+            {
+              "step": 3,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 5,
+              "unchanged": false
+            },
+            {
+              "step": 5,
+              "tool": "run_command",
+              "error": false,
+              "verification": true,
+              "exit_code": 0
+            }
+          ],
+          "repetition_evidence": {
+            "repeated_actions": {
+              "exploration": 0,
+              "verification_zero": 0,
+              "verification_nonzero": 0
+            },
+            "stagnation_spans": []
+          },
+          "completion_hints": [
+            {
+              "attempt": 7,
+              "kind": "evidence"
+            }
+          ],
+          "reserved_answer_steps": []
+        }
+      ]
+    },
+    {
+      "task": "long_horizon",
+      "arm": "W",
+      "runs": 1,
+      "successes": 1,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "completed"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 13415,
+        "cached_input_tokens": 8320,
+        "output_tokens": 847,
+        "estimated_usd": 0.00129741
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "completed",
+          "task_success": true,
+          "oracle_exit_code": 0,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 1,
+          "successful_edit_calls": 2,
+          "failed_edit_calls": 0,
+          "last_marked_check": "zero",
+          "marked_checks_since_last_edit": 2,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": false
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 0,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 4,
+              "tool": "run_command",
+              "error": false,
+              "verification": true,
+              "exit_code": 0
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 4,
+              "unchanged": false
+            },
+            {
+              "step": 6,
+              "tool": "run_command",
+              "error": false,
+              "repeat_of": 7,
+              "unchanged": true,
+              "verification": true,
+              "exit_code": 0
+            }
+          ],
+          "repetition_evidence": {
+            "repeated_actions": {
+              "exploration": 0,
+              "verification_zero": 1,
+              "verification_nonzero": 0
+            },
+            "stagnation_spans": []
+          },
+          "completion_hints": [],
+          "reserved_answer_steps": []
+        }
+      ]
+    },
+    {
+      "task": "multi_file",
+      "arm": "F",
+      "runs": 1,
+      "successes": 1,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "completed"
+      ],
+      "main": {
+        "attempts": 6,
+        "input_tokens": 12043,
+        "cached_input_tokens": 8192,
+        "output_tokens": 520,
+        "estimated_usd": 0.000914226
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "completed",
+          "task_success": true,
+          "oracle_exit_code": 0,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 0,
+          "successful_edit_calls": 1,
+          "failed_edit_calls": 0,
+          "last_marked_check": "zero",
+          "marked_checks_since_last_edit": 1,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "list_files",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 2,
+              "unchanged": false
+            },
+            {
+              "step": 4,
+              "tool": "run_command",
+              "error": false,
+              "verification": true,
+              "exit_code": 0
+            }
+          ],
+          "repetition_evidence": {
+            "repeated_actions": {
+              "exploration": 0,
+              "verification_zero": 0,
+              "verification_nonzero": 0
+            },
+            "stagnation_spans": []
+          },
+          "completion_hints": [
+            {
+              "attempt": 6,
+              "kind": "evidence"
+            }
+          ],
+          "reserved_answer_steps": []
+        }
+      ]
+    },
+    {
+      "task": "multi_file",
+      "arm": "W",
+      "runs": 1,
+      "successes": 1,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "completed"
+      ],
+      "main": {
+        "attempts": 6,
+        "input_tokens": 12016,
+        "cached_input_tokens": 8192,
+        "output_tokens": 745,
+        "estimated_usd": 0.001045176
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "completed",
+          "task_success": true,
+          "oracle_exit_code": 0,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 0,
+          "successful_edit_calls": 1,
+          "failed_edit_calls": 0,
+          "last_marked_check": "zero",
+          "marked_checks_since_last_edit": 2,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "list_files",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "apply_patch",
+              "error": false
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 2,
+              "unchanged": false
+            },
+            {
+              "step": 4,
+              "tool": "run_command",
+              "error": false,
+              "verification": true,
+              "exit_code": 0
+            },
+            {
+              "step": 4,
+              "tool": "run_command",
+              "error": false,
+              "verification": true,
+              "exit_code": 0
+            }
+          ],
+          "repetition_evidence": {
+            "repeated_actions": {
+              "exploration": 0,
+              "verification_zero": 0,
+              "verification_nonzero": 0
+            },
+            "stagnation_spans": []
+          },
+          "completion_hints": [],
+          "reserved_answer_steps": []
+        }
+      ]
+    }
+  ]
+}

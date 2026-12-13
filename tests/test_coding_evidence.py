@@ -8,6 +8,7 @@ from pureharness.agent import Agent
 from pureharness.coding_evidence import (
     CodingEvidenceSnapshot,
     CodingEvidenceTracker,
+    CompletionEvidenceState,
 )
 from pureharness.coding_tools import (
     create_coding_tools,
@@ -16,6 +17,7 @@ from pureharness.coding_tools import (
 from pureharness.completion import EvidenceAwareCodingCompletionPolicy
 from pureharness.execution import CommandResult, ExecutionTimeoutError
 from pureharness.messages import Message, ToolCall, ToolResult
+from pureharness.observability import event_to_wire
 from pureharness.processes import LocalProcessManager
 from pureharness.run_record import RUN_RECORD_SCHEMA_VERSION
 from pureharness.runtime import ExecutionBudget, ExecutionBudgetExceeded
@@ -1046,3 +1048,97 @@ def test_coding_evidence_is_not_persisted_in_run_record(tmp_path):
     assert persisted["schema_version"] == 2
     assert "coding_evidence" not in persisted
     assert "coding_evidence_snapshot" not in persisted
+
+
+def test_completion_evidence_transitions_and_invalidation(tmp_path):
+    state = CompletionEvidenceState
+    tracker = CodingEvidenceTracker()
+    command = create_run_command_tool(tmp_path)
+    check = {"argv": ["check"], "purpose": "verification"}
+    assert tracker.snapshot.completion_evidence_state is state.NO_MUTATION
+
+    tracker.record_tool_started(command, {"argv": ["inspect"]}, step=0)
+    assert tracker.snapshot.completion_evidence_state is state.EXECUTION_ONLY
+    tracker.record_workspace_mutation(_mutation(), step=1)
+    tracker.record_tool_started(command, {"argv": ["check"]}, step=2)
+    tracker.record_tool_result(command, {}, result="exit_code: 0", is_error=False, step=2)
+    assert tracker.snapshot.completion_evidence_state is state.UNVERIFIED
+
+    for index, (code, expected) in enumerate([
+        (0, state.EXIT_ZERO), (7, state.EXIT_NONZERO), (None, state.TOOL_ERROR),
+        (0, state.EXIT_ZERO),
+    ], start=3):
+        tracker.record_tool_started(command, check, step=index)
+        assert tracker.snapshot.completion_evidence_state is state.OUTCOME_UNKNOWN
+        observation = None if code is None else CommandToolObservation(
+            CommandPurpose.VERIFICATION, code, "ignored",
+        )
+        tracker.record_tool_result(command, check, result=observation,
+                                   is_error=code is None, step=index)
+        assert tracker.snapshot.completion_evidence_state is expected
+
+    prior = tracker.snapshot
+    tracker.record_workspace_mutation(_mutation(), step=7)
+    assert prior.completion_evidence_state is state.EXIT_ZERO
+    assert tracker.snapshot.completion_evidence_state is state.STALE
+    assert tracker.snapshot.last_verification_exit_code == 0
+    assert tracker.snapshot.verification_attempts == 4
+
+
+@pytest.mark.parametrize("verify_first,expected", [(True, "stale"), (False, "exit_zero")])
+def test_completion_state_live_wire_order_and_run_reset(tmp_path, verify_first, expected):
+    (tmp_path / "a.py").write_text("before")
+    edit = _call("apply_patch", {
+        "path": "a.py", "old_text": "before", "new_text": "after",
+    }, "edit")
+    check = _call("run_command", {"argv": ["check"], "purpose": "verification"}, "check")
+    batch = [check, edit] if verify_first else [edit, check]
+    agent = _agent(tmp_path, [
+        [_call("read_file", {"path": "a.py"}, "read"), *batch],
+        Message("assistant", "done"), Message("assistant", "next"),
+    ], execution_backend=FakeExecutionBackend([CommandResult(0, "ok", "")]))
+    assert agent.run("first") == "done"
+    snapshot = agent.coding_evidence_snapshot
+    assert snapshot.last_verification_step == snapshot.last_mutation_step == 0
+    assert snapshot.completion_evidence_state.value == expected
+    events = [event_to_wire(event)["payload"] for event in agent.events
+              if event.type == "coding_evidence_snapshot"]
+    assert [e["completion_evidence_state"] for e in events] == [expected, expected]
+    assert events[-1]["terminal"]
+    assert "completion_evidence_state" not in agent.last_run_record.to_json()
+    assert agent.run("second") == "next"
+    assert agent.coding_evidence_snapshot.completion_evidence_state is CompletionEvidenceState.NO_MUTATION
+
+
+def test_interrupted_reverification_does_not_reuse_earlier_success(tmp_path):
+    class InterruptOnSecondCheck:
+        calls = 0
+
+        def execute(self, argv, *, cwd, timeout):
+            self.calls += 1
+            if self.calls == 2:
+                raise KeyboardInterrupt
+            return CommandResult(0, "ok", "")
+
+    check = {"argv": ["check"], "purpose": "verification"}
+    backend = InterruptOnSecondCheck()
+    agent = _agent(tmp_path, [
+        [_call("write_file", {"path": "a.py", "content": "value = 1"}, "write"),
+         _call("run_command", check, "first")],
+        [_call("run_command", check, "second")],
+    ], execution_backend=backend)
+
+    with pytest.raises(KeyboardInterrupt):
+        agent.run("verify twice")
+    snapshots = [event_to_wire(e)["payload"] for e in agent.events
+                 if e.type == "coding_evidence_snapshot"]
+    assert [s["completion_evidence_state"] for s in snapshots] == [
+        "exit_zero", "outcome_unknown",
+    ]
+    assert snapshots[-1]["terminal"] is True
+    assert snapshots[-1]["last_verification_exit_code"] is None
+    assert snapshots[-1]["verification_attempts"] == 2
+    assert snapshots[-1]["verification_exit_zero"] == 1
+    assert agent.last_run_record.end_reason == "interrupted"
+    assert agent.session.items[-1].call_id == "first"
+    assert backend.calls == 2

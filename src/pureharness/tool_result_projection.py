@@ -77,6 +77,8 @@ def _copy_tool_result(
         content=content,
         call_id=result.call_id,
         is_error=result.is_error,
+        exit_code=result.exit_code,
+        confirmed_paths=result.confirmed_paths,
     )
 
 

@@ -34,6 +34,7 @@ class TaskStateError(RuntimeError):
 class TaskAction:
     tool_name: str
     call_id: str | None
+    exit_code: int | None = None
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,13 @@ class TaskStateReducer:
         self,
         items: Sequence[AgentItem],
     ) -> TaskState:
+        return self._derive(items, None)
+
+    def update(self, previous: TaskState, closed_pairs: Sequence[AgentItem]) -> TaskState:
+        """Advance a validated run prefix by newly committed tool pairs."""
+        return self._derive(closed_pairs, previous)
+
+    def _derive(self, items: Sequence[AgentItem], previous: TaskState | None) -> TaskState:
         current_request = next(
             (
                 item.content
@@ -105,7 +113,7 @@ class TaskStateReducer:
                 if isinstance(item, Message)
                 and item.role == "user"
             ),
-            None,
+            previous.current_request if previous else None,
         )
         if current_request is not None:
             current_request = _bounded_text(
@@ -118,18 +126,19 @@ class TaskStateReducer:
         except ToolHistoryError as exc:
             raise TaskStateError(str(exc)) from exc
 
-        completed_actions: list[TaskAction] = []
-        failed_actions: list[TaskAction] = []
-        recent_errors: list[RecentTaskError] = []
-        files_read: list[str] = []
-        files_modified: list[str] = []
-        seen_files_read: set[str] = set()
-        seen_files_modified: set[str] = set()
+        completed_actions = list(previous.completed_actions) if previous else []
+        failed_actions = list(previous.failed_actions) if previous else []
+        recent_errors = list(previous.recent_errors) if previous else []
+        files_read = list(previous.files_read) if previous else []
+        files_modified = list(previous.files_modified) if previous else []
+        seen_files_read = set(files_read)
+        seen_files_modified = set(files_modified)
 
         for interaction in interactions:
             action = TaskAction(
                 tool_name=interaction.call.name,
                 call_id=interaction.call.call_id,
+                exit_code=interaction.result.exit_code,
             )
 
             if interaction.result.is_error:
@@ -284,7 +293,10 @@ def _render_values(values: Sequence[str]) -> str:
     if not values:
         return "- (none)"
 
-    return "\n".join(f"- {value}" for value in values)
+    paths = values[-32:]
+    omitted = len(values) - len(paths)
+    prefix = f"({omitted} earlier paths omitted)\n" if omitted else ""
+    return prefix + "\n".join(f"- {_bounded_text(path, 160)}" for path in paths)
 
 
 def _render_actions(actions: Sequence[TaskAction]) -> str:
@@ -293,6 +305,7 @@ def _render_actions(actions: Sequence[TaskAction]) -> str:
 
     return "\n".join(
         f"- {_action_identity(action.tool_name, action.call_id)}"
+        + (f" exit_code={action.exit_code}" if action.exit_code is not None else "")
         for action in actions
     )
 

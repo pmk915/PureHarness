@@ -596,6 +596,8 @@ def _serialize_item(
             "content": item.content,
             "call_id": item.call_id,
             "is_error": item.is_error,
+            **({"confirmed_paths": list(item.confirmed_paths)} if item.confirmed_paths else {}),
+            **({"exit_code": item.exit_code} if item.exit_code is not None else {}),
         }
 
     raise TypeError(
@@ -648,8 +650,12 @@ def _deserialize_item(
                 "content",
                 "call_id",
                 "is_error",
-            },
+            } | ({"exit_code", "confirmed_paths"} & record.keys()),
         )
+        if "confirmed_paths" in record and not isinstance(record["confirmed_paths"], list):
+            raise ValueError("confirmed_paths must be a list")
+        if "exit_code" in record and type(record["exit_code"]) is not int:
+            raise ValueError("ToolResult exit_code must be an integer")
         is_error = record["is_error"]
 
         if not isinstance(is_error, bool):
@@ -665,6 +671,8 @@ def _deserialize_item(
                 "call_id",
             ),
             is_error=is_error,
+            confirmed_paths=tuple(record.get("confirmed_paths", ())),
+            exit_code=record.get("exit_code"),
         )
 
     raise ValueError(

@@ -151,6 +151,14 @@ class DeterministicToolTrajectoryCompactor:
         units: Sequence[ModelContextUnit],
         token_estimator: TrajectoryTokenEstimator,
     ) -> CompactedTrajectory:
+        return self._compact(units, token_estimator, None)
+
+    def _compact(
+        self,
+        units: Sequence[ModelContextUnit],
+        token_estimator: TrajectoryTokenEstimator,
+        cache: dict[int, tuple[ModelContextUnit, int]] | None,
+    ) -> CompactedTrajectory:
         units_tuple = tuple(units)
         original_tokens = sum(
             unit.estimated_tokens for unit in units_tuple
@@ -176,10 +184,14 @@ class DeterministicToolTrajectoryCompactor:
                 output_units.append(unit)
                 continue
 
-            compacted_unit, action_count = self._compact_tool_unit(
-                unit,
-                token_estimator,
-            )
+            # Only the representation of a closed unit is stable. Eligibility
+            # and the final selected window are recomputed on every step.
+            cached = cache.get(index) if cache is not None else None
+            if cached is None:
+                cached = self._compact_tool_unit(unit, token_estimator)
+                if cache is not None:
+                    cache[index] = cached
+            compacted_unit, action_count = cached
 
             if compacted_unit.estimated_tokens >= unit.estimated_tokens:
                 output_units.append(unit)
@@ -344,6 +356,10 @@ def _render_interaction(
 ) -> str:
     target = _safe_target(call, max_argument_chars)
     status = "failed" if result.is_error else "success"
+    if not result.is_error and result.exit_code is not None:
+        status = f"exit_code={result.exit_code}"
+        if call.arguments.get("purpose") == "verification":
+            status = "verification " + status
     line = f"- {call.name}"
 
     if target:

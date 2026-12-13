@@ -72,6 +72,15 @@ class AllToolsSelector:
         return tuple(tools)
 
 
+class FinalAnswerSelector:
+    """Expose no tool definitions on a reserved answer request."""
+
+    strategy = "FinalAnswer"
+
+    def select(self, tools: Sequence[Tool], context: ToolSelectionContext) -> Sequence[Tool]:
+        return ()
+
+
 class StaticToolSelector:
     """Expose an explicit set of tool names in registry order."""
 
@@ -177,7 +186,10 @@ def prepare_tool_selection(
         if tool.name in selected_names
     )
     all_schema_tokens = estimate_tool_schema_tokens(registered)
-    selected_schema_tokens = estimate_tool_schema_tokens(normalized)
+    selected_schema_tokens = (
+        all_schema_tokens if len(normalized) == len(registered)
+        else estimate_tool_schema_tokens(normalized)
+    )
     strategy = getattr(selector, "strategy", type(selector).__name__)
 
     if not isinstance(strategy, str) or not strategy:

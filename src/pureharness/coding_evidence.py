@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import Enum
 
 from pureharness.tools import Tool
 from pureharness.verification import (
@@ -7,6 +8,19 @@ from pureharness.verification import (
     VerificationOutcome,
 )
 from pureharness.workspace_discipline import WorkspaceMutation
+
+
+class CompletionEvidenceState(str, Enum):
+    """Relation of the latest marked check to the latest structured edit."""
+
+    NO_MUTATION = "no_mutation"
+    EXECUTION_ONLY = "execution_only"
+    UNVERIFIED = "unverified"
+    STALE = "stale"
+    OUTCOME_UNKNOWN = "outcome_unknown"
+    EXIT_ZERO = "exit_zero"
+    EXIT_NONZERO = "exit_nonzero"
+    TOOL_ERROR = "tool_error"
 
 
 @dataclass(frozen=True)
@@ -31,8 +45,34 @@ class CodingEvidenceSnapshot:
     last_verification_outcome: VerificationOutcome | None = None
     last_verification_exit_code: int | None = None
     last_verification_step: int | None = None
+    execution_after_check: bool = False
+
+    @property
+    def completion_evidence_state(self) -> CompletionEvidenceState:
+        """Derive freshness without maintaining a second transition history."""
+        if not self.workspace_mutations:
+            if self.command_executions or self.process_starts:
+                return CompletionEvidenceState.EXECUTION_ONLY
+            return CompletionEvidenceState.NO_MUTATION
+
+        check = self.last_verification_step
+        edit = self.last_mutation_step
+        if check is None:
+            if self.verification_attempts:
+                return CompletionEvidenceState.OUTCOME_UNKNOWN
+            return CompletionEvidenceState.UNVERIFIED
+        if edit is None:
+            return CompletionEvidenceState.OUTCOME_UNKNOWN
+        # Step indices alone cannot order calls in the same model batch.
+        if check < edit or (check == edit and not self.verifications_since_last_mutation):
+            return CompletionEvidenceState.STALE
+        if self.last_verification_outcome is None:
+            return CompletionEvidenceState.OUTCOME_UNKNOWN
+        return CompletionEvidenceState(self.last_verification_outcome.value)
 
     def __post_init__(self) -> None:
+        if not isinstance(self.execution_after_check, bool):
+            raise ValueError("execution_after_check must be bool")
         for name in (
             "workspace_mutations",
             "command_executions",
@@ -116,6 +156,7 @@ class CodingEvidenceTracker:
         self._last_verification_outcome: VerificationOutcome | None = None
         self._last_verification_exit_code: int | None = None
         self._last_verification_step: int | None = None
+        self._execution_after_check = False
 
     @property
     def snapshot(self) -> CodingEvidenceSnapshot:
@@ -146,6 +187,7 @@ class CodingEvidenceTracker:
                 self._last_verification_exit_code
             ),
             last_verification_step=self._last_verification_step,
+            execution_after_check=self._execution_after_check,
         )
 
     def record_tool_started(
@@ -165,6 +207,7 @@ class CodingEvidenceTracker:
                 _native_command_purpose(tool, arguments)
                 is CommandPurpose.VERIFICATION
             ):
+                self._execution_after_check = False
                 self._verification_attempts += 1
                 self._last_verification_step = step
                 self._last_verification_outcome = None
@@ -245,6 +288,7 @@ class CodingEvidenceTracker:
         self._last_mutation_step = step
 
     def _record_execution(self, step: int) -> None:
+        self._execution_after_check = self._last_verification_step is not None
         self._last_execution_step = step
         if self._workspace_mutations > 0:
             self._executions_since_last_mutation += 1

@@ -12,6 +12,10 @@ are the primary workload—not the definition of the runtime kernel.
 [Get started](#quick-start) · [Interactive CLI](#interactive-cli-demo) ·
 [External evaluation evidence](benchmarks/external/README.md)
 
+**New in 0.2.0** · One-shot runs can prioritize recent file reads, summarize
+omitted history, flag repeated reads and reserve the last model attempt for an
+answer. These options are off by default. See the [experiments and limitations](benchmarks/REAL_MODEL_EXPERIMENT.md).
+
 This is an experimental systems project, not another chat UI, a SaaS product,
 a LangChain/LangGraph replacement, or a claim of state-of-the-art performance.
 
@@ -64,7 +68,16 @@ export DEEPSEEK_API_KEY='your-key'
 The CLI uses DeepSeek by default and also loads an uncommitted `.env`.
 Ordinary task turns call the provider and may incur costs. Start with a
 disposable, trusted workspace: the default local backend is **not a sandbox**
-and inherits the host environment.
+and passes a limited environment to child processes. One-shot runs can use
+`--docker-commands` to isolate command and Git tools. See the
+[execution boundaries](docs/security.md) and [context experiments](docs/architecture.md#run-local-context-and-optional-experiments).
+
+For one-shot coding tasks, `--working-set --history-token-budget 600` prioritizes
+recent whole-file reads. Adding `--summary-model MODEL` sends omitted active
+reads in full to the summary provider and can incur extra charges. See the
+[adaptive comparison](benchmarks/REAL_MODEL_EXPERIMENT.md#m293-adaptive-working-set).
+The [pilot](benchmarks/REAL_MODEL_EXPERIMENT.md#m292-working-set-comparison)
+used 600 estimated history tokens. Adjust the budget for your workload.
 
 Run a task, save its evidence, and inspect it without another model call:
 
@@ -72,6 +85,14 @@ Run a task, save its evidence, and inspect it without another model call:
 .venv/bin/pureharness run "fix the failing test" --workspace /path/to/workspace --record run.json
 .venv/bin/pureharness inspect run.json
 ```
+
+Use `pureharness inspect run.json --repetition` for offline JSON counts and spans of repeated reads and verification checks. The output omits tool arguments and result text.
+
+With `run --output jsonl`, read `payload.completion_evidence_state` on `coding_evidence_snapshot` events to see [whether verification followed the latest structured edit](docs/architecture.md#completion-evidence-state-m3031). A zero exit describes that command alone.
+
+One-shot `--fresh-verification` requests at most one recheck after an edit and reserves the last available inference for an answer with no tools. A one-step run therefore exposes no tools. See the [policy and limits](docs/architecture.md#fresh-verification-policy-m3032).
+
+For one-shot runs, `--budget-advisory` adds a remaining-budget reminder after two unchanged repeated read-only steps. It is off by default and mutually exclusive with `--stagnation-advisory`. See the [pilot results](benchmarks/REAL_MODEL_EXPERIMENT.md#m302-budget-advisory).
 
 For interactive use, launch from the workspace you want to inspect and edit:
 

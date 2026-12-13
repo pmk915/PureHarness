@@ -131,7 +131,7 @@ class InteractiveCommands:
             self.output(self.translate("Run"))
             self.field(
                 "Protocol completion",
-                f"{report.metrics.task_success_score:.3f}",
+                f"{report.metrics.protocol_completion_score:.3f}",
                 indent=True,
             )
             self.field("Diagnosis", report.diagnosis.failure_type.value, indent=True)
@@ -149,7 +149,7 @@ class InteractiveCommands:
             self.field("Tool calls", record.tool_call_count, indent=True)
             self.field("Tool result errors", record.tool_result_error_count, indent=True)
             self.output(self.translate("Metrics"))
-        self.field("Completion", f"{report.metrics.task_success_score:.3f}", indent=True)
+        self.field("Completion", f"{report.metrics.protocol_completion_score:.3f}", indent=True)
         self.field("Step efficiency", f"{report.metrics.step_efficiency_score:.3f}", indent=True)
         self.field("Tool reliability", f"{report.metrics.tool_reliability_score:.3f}", indent=True)
         if detailed:

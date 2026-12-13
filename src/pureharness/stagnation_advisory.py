@@ -5,7 +5,8 @@ from enum import Enum
 from typing import ClassVar
 
 from pureharness.coding_evidence import CodingEvidenceSnapshot
-from pureharness.evaluation.stagnation import StagnationSignal
+from pureharness.runtime import ExecutionBudget, ExecutionUsage
+from pureharness.stagnation import StagnationSignal
 from pureharness.messages import Message
 
 
@@ -104,3 +105,38 @@ def render_stagnation_advisory() -> Message:
             "is expected. This observation does not determine task correctness."
         ),
     )
+
+
+@dataclass(frozen=True)
+class AdvisoryBudget:
+    """Snapshot at logical step start, shared by the prompt and delivery event."""
+
+    remaining_steps: int
+    remaining_model_attempts: int | None
+    remaining_tool_calls: int | None
+
+    @classmethod
+    def at_step(cls, steps: int, budget: ExecutionBudget, usage: ExecutionUsage) -> "AdvisoryBudget":
+        return cls(
+            steps,
+            None if budget.max_model_attempts is None else budget.max_model_attempts - usage.model_attempts,
+            None if budget.max_tool_calls is None else budget.max_tool_calls - usage.tool_calls,
+        )
+
+    def render(self) -> Message:
+        parts = [
+            "[PureHarness Budget Advisory]",
+            "Two consecutive steps repeated read-only actions with unchanged results.",
+            f"At step start, including this step, {self.remaining_steps} logical steps remained.",
+        ]
+        if self.remaining_model_attempts is not None:
+            parts.append(f"Model attempts remaining at step start: {self.remaining_model_attempts}"
+                         " (shared with summaries and retries).")
+        if self.remaining_tool_calls is not None:
+            parts.append(f"Tool calls remaining at step start: {self.remaining_tool_calls}.")
+        if self.remaining_tool_calls == 0 or self.remaining_steps == 1 or self.remaining_model_attempts == 1:
+            parts.append("Report the evidence and any unresolved work. Do not assume another turn.")
+        else:
+            parts.append("Use existing evidence to choose a different next action or report the outcome."
+                         " Reserve time for verification and a final answer.")
+        return Message("system", "\n".join(parts))

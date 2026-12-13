@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
+from pureharness.execution import local_process_environment
 from pureharness.workspace_discipline import resolve_workspace_path
 
 
@@ -123,6 +124,7 @@ class LocalProcessManager:
                 process = subprocess.Popen(
                     argv,
                     cwd=process_cwd,
+                    env=local_process_environment(),
                     stdin=subprocess.DEVNULL,
                     stdout=stdout_file,
                     stderr=stderr_file,

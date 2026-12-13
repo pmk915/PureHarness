@@ -11,6 +11,10 @@
 [快速开始](#快速开始) · [交互式 CLI](#交互式-cli-演示) ·
 [外部评测证据](benchmarks/external/README.md)
 
+**0.2.0 更新** · 单次运行可优先保留近期读取的文件，为省略的历史生成摘要，
+在重复读取时提示剩余预算，并为最终回答预留最后一次模型调用。这些功能默认关闭。
+详见[实验结果与局限](benchmarks/REAL_MODEL_EXPERIMENT.md)。
+
 这是一个实验性系统项目，不是另一个聊天 UI、SaaS 产品、
 LangChain/LangGraph 替代品，也不宣称具有最先进的基准性能。
 
@@ -55,7 +59,19 @@ export DEEPSEEK_API_KEY='your-key'
 
 CLI 默认使用 DeepSeek，也会加载未提交的 `.env`。
 普通任务对话会调用模型提供方，可能产生费用。请先使用可丢弃的可信工作区：
-默认本地后端**不是沙盒**，并会继承宿主环境。
+默认本地后端只转发部分环境变量，仍拥有本机进程权限。单次运行可用
+`--docker-commands` 将命令与 Git 工具放入 Docker，同时禁用后台进程工具。
+文件工具仍直接访问工作区。请参阅[执行边界](docs/security.md)。
+
+单次运行支持可选的[上下文实验](docs/architecture.md#run-local-context-and-optional-experiments)。
+`--state-after-history` 把动态状态移到历史之后，适合对照缓存用量。
+`--summary-model MODEL` 需要配合历史预算或上下文窗口配置，会把窗口外的原始工具参数和结果发送给指定模型，可能产生额外费用。这些实验默认关闭。
+
+需要在有限历史预算中保留多个文件时，可使用 `--working-set --history-token-budget 600`。
+工作集优先保留最新读取和能完整放入预算的较小文件。命令执行后只保留经校验未变化的文件。
+可搭配 `--summary-model MODEL`，将预算内放不下且仍有效的整文件读取原文发送给摘要模型。
+摘要只使用剩余空间。参见[三类任务对照](benchmarks/REAL_MODEL_EXPERIMENT.md#m293-adaptive-working-set)。
+600 是[对照实验](benchmarks/REAL_MODEL_EXPERIMENT.md#m292-working-set-comparison)的预算，实际任务可调整。
 
 运行一个任务，保存执行证据，然后在不再次调用模型的情况下检查记录：
 
@@ -63,6 +79,14 @@ CLI 默认使用 DeepSeek，也会加载未提交的 `.env`。
 .venv/bin/pureharness run "fix the failing test" --workspace /path/to/workspace --record run.json
 .venv/bin/pureharness inspect run.json
 ```
+
+使用 `pureharness inspect run.json --repetition` 可离线检查重复探索与重复验证，输出为不含工具参数和结果原文的 JSON。
+
+使用 `run --output jsonl` 时，可在 `coding_evidence_snapshot` 事件的 `payload.completion_evidence_state` 查看[最近一次结构化修改与验证的先后关系](docs/architecture.md#completion-evidence-state-m3031)。`exit_zero` 只说明标记为验证的命令返回了零。
+
+单次运行可选 `--fresh-verification`，在修改后缺少有效验证时最多请求一次复查。最后一次推理预留给回答，不提供工具。如果只配置一步，整个任务都无法调用工具。详见[策略与限制](docs/architecture.md#fresh-verification-policy-m3032)。
+
+单次运行可选 `--budget-advisory`。连续两步只重复读取且结果未变时，下一步会提示剩余预算。该选项默认关闭，与 `--stagnation-advisory` 互斥。参见[实验结果](benchmarks/REAL_MODEL_EXPERIMENT.md#m302-budget-advisory)。
 
 交互使用时，从希望检查和编辑的工作区启动：
 

@@ -39,6 +39,17 @@ AgentEventType = Literal[
 
 class AgentEventData(TypedDict, total=False):
     kind: str
+    summary_attempts: int
+    working_set_retained: int
+    working_set_evicted: int
+    working_set_obsolete: int
+    summary_tokens: int
+    input_tokens: int
+    output_tokens: int
+    cached_input_tokens: int
+    remaining_steps: int
+    remaining_model_attempts: int | None
+    remaining_tool_calls: int | None
     advisory_index: int
     detected_at_step: int | None
     delivered_at_step: int
@@ -67,6 +78,7 @@ class AgentEventData(TypedDict, total=False):
     active_skill_ids: list[str]
     estimated_skill_tokens: int
     estimated_task_state_tokens: int
+    completion_guidance_tokens: int
     completion_recheck_present: bool
     estimated_completion_recheck_tokens: int
     context_window_tokens: int
@@ -124,6 +136,8 @@ class AgentEventData(TypedDict, total=False):
     last_mutation_step: int | None
     last_execution_step: int | None
     last_verification_outcome: str | None
+    completion_evidence_state: str
+    execution_after_check: bool
     last_verification_exit_code: int | None
     last_verification_step: int | None
     terminal: bool

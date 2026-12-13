@@ -574,3 +574,85 @@ def test_docker_integration_timeout_cleanup(
         check=False,
     )
     assert inspect.returncode != 0
+
+
+def test_docker_integration_fresh_verification_after_repair(tmp_path, docker_integration_image):
+    from pureharness.agent import Agent
+    from pureharness.completion import FreshVerificationPolicy
+    from pureharness.messages import Message, ToolCall
+    from pureharness.tool_executor import ToolExecutor
+    from pureharness.tools import ToolRegistry
+    from pureharness.workspace_discipline import WorkspaceDiscipline
+
+    (tmp_path / "value.txt").write_text("broken")
+    (tmp_path / "check.py").write_text(
+        "from pathlib import Path\nassert Path('value.txt').read_text() == 'fixed'\n"
+    )
+    check = {"argv": ["python3", "check.py"], "purpose": "verification"}
+
+    class Script:
+        def __init__(self):
+            self.requests = []
+            self.outputs = iter([
+                [
+                    ToolCall("read_file", {"path": "value.txt"}, "read"),
+                    ToolCall("run_command", check, "before"),
+                    ToolCall("apply_patch", {
+                        "path": "value.txt", "old_text": "broken", "new_text": "fixed",
+                    }, "edit"),
+                ],
+                Message("assistant", "candidate"),
+                [ToolCall("run_command", check, "after")],
+                Message("assistant", "checked"),
+            ])
+
+        def generate(self, messages, tools):
+            self.requests.append((messages, tools))
+            return next(self.outputs)
+
+    backend = DockerExecutionBackend(tmp_path, image=docker_integration_image)
+    registry = ToolRegistry()
+    for tool in create_coding_tools(tmp_path, execution_backend=backend):
+        registry.register(tool)
+    model = Script()
+    agent = Agent(
+        model, tools=registry, max_steps=4, completion_policy=FreshVerificationPolicy(),
+        tool_executor=ToolExecutor(registry, precondition=WorkspaceDiscipline(tmp_path)),
+    )
+    assert agent.run("repair and verify") == "checked"
+    assert agent.coding_evidence_snapshot.verification_exit_nonzero == 1
+    assert agent.coding_evidence_snapshot.verification_exit_zero == 1
+    assert agent.coding_evidence_snapshot.completion_evidence_state.value == "exit_zero"
+    assert "Completion Recheck" in str(model.requests[2][0])
+    assert not model.requests[3][1]
+    assert agent.completion_rechecks_used == 1
+
+
+@pytest.mark.parametrize("fresh", [False, True])
+def test_docker_stale_probe_uses_live_continuation_only_after_recheck(
+    fresh, docker_integration_image,
+):
+    from pureharness.messages import Message, ToolCall
+    from scripts.m3033 import probe
+
+    class Continuation:
+        attempts = 0
+
+        def generate(self, messages, tools):
+            self.attempts += 1
+            if self.attempts == 1:
+                assert "Completion Recheck" in str(messages)
+                return [ToolCall("run_command", {
+                    "argv": ["python3", "-c", "from calculator import add; assert add(2,3)==5"],
+                    "purpose": "verification",
+                }, "after")]
+            return Message("assistant", "verified")
+
+    result = probe(fresh, Continuation())
+    assert result["end_reason"] == "completed"
+    assert result["oracle_exit_code"] == 0
+    assert result["timeline"][1]["exit_code"] == 1
+    assert result["successful_edit_calls"] == 1
+    assert result["live"]["attempts"] == (2 if fresh else 0)
+    assert result["marked_checks_since_last_edit"] == int(fresh)
+    assert result["last_marked_check"] == ("zero" if fresh else "nonzero")

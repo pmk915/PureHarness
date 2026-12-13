@@ -1,0 +1,236 @@
+{
+  "model": "deepseek-v4-flash",
+  "history_budget": 600,
+  "orders": {
+    "long_horizon": [
+      "CDAB"
+    ],
+    "retention": [
+      "ABCD",
+      "BCDA",
+      "CDAB",
+      "DABC"
+    ]
+  },
+  "total": {
+    "attempts": 58,
+    "input_tokens": 78292,
+    "cached_input_tokens": 41984,
+    "output_tokens": 3136,
+    "estimated_usd": 0.007453752
+  },
+  "cases": [
+    {
+      "task": "long_horizon",
+      "arm": "A",
+      "runs": 1,
+      "successes": 0,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "max_steps_exceeded"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 12858,
+        "cached_input_tokens": 8576,
+        "output_tokens": 552,
+        "estimated_usd": 0.000999228
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      }
+    },
+    {
+      "task": "long_horizon",
+      "arm": "B",
+      "runs": 1,
+      "successes": 1,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "max_steps_exceeded"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 13089,
+        "cached_input_tokens": 8576,
+        "output_tokens": 679,
+        "estimated_usd": 0.001110078
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      }
+    },
+    {
+      "task": "long_horizon",
+      "arm": "C",
+      "runs": 1,
+      "successes": 0,
+      "marker_visible": null,
+      "summary_visible": 1,
+      "end_reasons": [
+        "max_steps_exceeded"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 12917,
+        "cached_input_tokens": 7680,
+        "output_tokens": 559,
+        "estimated_usd": 0.00114399
+      },
+      "summary": {
+        "attempts": 1,
+        "input_tokens": 771,
+        "cached_input_tokens": 0,
+        "output_tokens": 50,
+        "estimated_usd": 0.00014565
+      }
+    },
+    {
+      "task": "long_horizon",
+      "arm": "D",
+      "runs": 1,
+      "successes": 0,
+      "marker_visible": null,
+      "summary_visible": 1,
+      "end_reasons": [
+        "max_steps_exceeded"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 13018,
+        "cached_input_tokens": 7424,
+        "output_tokens": 574,
+        "estimated_usd": 0.001205772
+      },
+      "summary": {
+        "attempts": 1,
+        "input_tokens": 761,
+        "cached_input_tokens": 0,
+        "output_tokens": 97,
+        "estimated_usd": 0.00017235
+      }
+    },
+    {
+      "task": "retention",
+      "arm": "A",
+      "runs": 4,
+      "successes": 0,
+      "marker_visible": 0,
+      "summary_visible": 0,
+      "end_reasons": [
+        "completed",
+        "completed",
+        "completed",
+        "completed"
+      ],
+      "main": {
+        "attempts": 4,
+        "input_tokens": 2948,
+        "cached_input_tokens": 1536,
+        "output_tokens": 50,
+        "estimated_usd": 0.000246408
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      }
+    },
+    {
+      "task": "retention",
+      "arm": "B",
+      "runs": 4,
+      "successes": 0,
+      "marker_visible": 0,
+      "summary_visible": 0,
+      "end_reasons": [
+        "completed",
+        "completed",
+        "completed",
+        "completed"
+      ],
+      "main": {
+        "attempts": 4,
+        "input_tokens": 2948,
+        "cached_input_tokens": 2048,
+        "output_tokens": 8,
+        "estimated_usd": 0.000145944
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      }
+    },
+    {
+      "task": "retention",
+      "arm": "C",
+      "runs": 4,
+      "successes": 2,
+      "marker_visible": 4,
+      "summary_visible": 4,
+      "end_reasons": [
+        "completed",
+        "completed",
+        "completed",
+        "completed"
+      ],
+      "main": {
+        "attempts": 4,
+        "input_tokens": 2985,
+        "cached_input_tokens": 512,
+        "output_tokens": 24,
+        "estimated_usd": 0.000386886
+      },
+      "summary": {
+        "attempts": 4,
+        "input_tokens": 6519,
+        "cached_input_tokens": 1408,
+        "output_tokens": 269,
+        "estimated_usd": 0.000932274
+      }
+    },
+    {
+      "task": "retention",
+      "arm": "D",
+      "runs": 4,
+      "successes": 3,
+      "marker_visible": 4,
+      "summary_visible": 4,
+      "end_reasons": [
+        "completed",
+        "completed",
+        "completed",
+        "completed"
+      ],
+      "main": {
+        "attempts": 4,
+        "input_tokens": 2959,
+        "cached_input_tokens": 0,
+        "output_tokens": 31,
+        "estimated_usd": 0.00046245
+      },
+      "summary": {
+        "attempts": 4,
+        "input_tokens": 6519,
+        "cached_input_tokens": 4224,
+        "output_tokens": 243,
+        "estimated_usd": 0.000502722
+      }
+    }
+  ]
+}

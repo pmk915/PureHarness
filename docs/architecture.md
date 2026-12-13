@@ -82,6 +82,92 @@ RecoverySignal remains advisory, and protocol completion is not trusted task
 correctness. Machine JSONL output has a separate listener and remains separate
 from Rich human rendering.
 
+### Run-local context and optional experiments
+
+The built-in reducer and context builders independently advance from an
+isolated run snapshot. Session checks the previous prefix for changes and
+copies only new items on append. Prefix checks and window selection still
+scan history. Projected units and estimates are reused, while the recent
+window and compaction decisions are recalculated each step. Custom builders
+and custom trajectory compactors retain their full compilation hooks.
+The Agent validates call IDs over the continuous tool span before dispatch.
+TaskState retains all paths, displaying up to 32 per list. A request too
+long for its preview is preserved as a user message even after eviction
+from selected history. Insufficient request capacity fails explicitly.
+
+The shared stagnation tracker is independent of the offline RunRecord
+adapter. With advisory enabled, callers may supply a `stagnation_evaluator`
+with an experimental `min_unchanged_ratio` in (0, 1]. The default 1.0
+requires unchanged repeats throughout the active window. Lower values
+tolerate some novel actions. Changed observations, missing evidence and
+structured progress still block the warning. A warning can only request
+bounded reconsideration. It cannot end the task or change the oracle.
+
+The following one-shot options are off by default.
+
+- `--working-set` requires `--history-token-budget`. The coding selector
+  identifies the latest successful whole-file read per relative path in the
+  current user turn. New reads, failed reads and edit attempts supersede older
+  reads of that path. Unknown operations, ambiguous paths and overlapping
+  batches invalidate tracked reads. CLI and benchmark working sets enable
+  `WorkspaceDiscipline(confirm_after_command=True)`. After a command returns,
+  including nonzero exits, this checks up to 64 recently read regular files
+  and 4 MiB of data against normalized UTF-8 read fingerprints. Missing,
+  unconfirmed, changed or symlinked paths lose their working set entries.
+  A tool error clears all entries. Checks provide point-in-time evidence.
+  They grant no write permissions and cannot detect subsequent external edits.
+  Nonempty confirmations are recorded as optional `confirmed_paths` arrays on
+  command results in Session and RunRecord. Older results default to no
+  confirmations. Older strict readers may reject this optional field.
+  Selection and replay use recorded evidence without accessing the filesystem.
+
+  The generic builder reuses projected units with identity trajectory
+  compaction. It protects the newest unit. The optional recent allowance
+  shrinks from one third of the effective limit as active file costs grow.
+  The freshest active read gets first choice, followed by smaller whole
+  observations, with recency breaking ties. Remaining space admits other
+  history. Selection restores chronological order. A tighter limit or recovery
+  budget repeats selection. Oversized newest units fail explicitly.
+
+  With `--summary-model`, only omitted active reads are eligible. The model
+  receives their raw complete pairs. The checkpoint is keyed by the exact
+  ordered source indices and cleared when the run prefix changes. It can use
+  spare space only. Oversized summaries are discarded in full.
+  The `context_built` event reports `working_set_retained` and
+  `working_set_evicted` for active reads and `working_set_obsolete` for
+  superseded reads. No file contents or paths are added to those counters.
+
+- `--state-after-history` moves dynamic state and guidance behind the history.
+  Compare reported cache usage only on providers supporting this ordering.
+- `--summary-model MODEL` enables `SummaryPolicy` with a history budget or
+  context limits. Outside working set mode, after selection drops units, the optional
+  model receives raw complete tool pairs and any prior run-local summary.
+  A checkpoint records a summary and its covered offset together. It may
+  displace already compacted old pairs, preserving selected raw units.
+  It expires on prefix change or run end. The summary model receives no
+  tools. At most two attempts per run share the execution budget, reserving
+  one attempt for the main request. Input and accepted summary estimates
+  default to 8,000 and 256 tokens. Generation failure or oversized input
+  falls back to deterministic context. Summary evidence remains unverified.
+- `--docker-commands` selects container execution for command and Git tools.
+  See [security](security.md). CLI whole-file replacement requires delivery
+  of the complete read to a successful model request. The library and
+  scripted benchmark still allow same-batch reads and writes by default.
+
+DeepSeek SDK retries are disabled. The Agent owns transient retries.
+Live JSONL `model_completed` can include provider-reported `input_tokens`,
+`output_tokens` and `cached_input_tokens` for successful main responses.
+Missing values remain absent. Optional `context_built` fields
+`summary_attempts` and `summary_tokens` report cumulative summary attempts
+and the estimated summary tokens included in that request. RunRecord
+continues to count logical main requests. These are not billing totals.
+
+`context_ablation_configs()` enables projection, compaction and TaskState
+display one at a time at fixed history budget and tool exposure. Use
+`protocol_completion_score` for runtime completion. The historical
+`task_success_score` name remains compatible. Only the external verifier
+determines benchmark task success.
+
 ### Agent
 
 `Agent` owns the synchronous execution loop. At the start of each run it resets
@@ -129,8 +215,8 @@ M21.4A additionally records outcome evidence only for native one-shot
 `purpose="verification"`. A frozen `CommandToolObservation` carries the
 declared purpose and process exit code beside the unchanged rendered content.
 The Agent keeps that raw value long enough for `CodingEvidenceTracker` to
-observe it, then stores only `str(result)` in the normal Session
-`ToolResult`. Exit zero, non-zero, and Tool-level failure are factual
+observe it, then stores the rendered text and structured exit code in the
+Session `ToolResult`. Exit zero, non-zero, and Tool-level failure are factual
 outcomes, not proof of task correctness. General commands and background
 process tools have no verification semantics, and no argv, command-name,
 output, or task-text heuristic is used.
@@ -143,14 +229,97 @@ rejections do not reach `tool_started` and do not count as execution. Process
 start, poll, and stop have distinct counters; only start is an execution action
 for ordering purposes. No command text is classified by intent.
 
-Coding evidence does not equate ToolResult success, command exit status, or task
-correctness. It does not prove task success or enter TaskState. Like
-ProgressSnapshot, it remains live API and JSONL evidence and is not added to
-RunRecord v2, BenchmarkResult v1, or durable Session v1. M21.3 allows a
-separately configured CompletionPolicy to assess this snapshot; the tracker
-itself remains factual and does not make lifecycle decisions. M21.4A does not
-change that policy: it still assesses only execution existence and does not
-consume verification outcomes.
+#### Completion evidence state (M30.3.1)
+
+Read `agent.coding_evidence_snapshot.completion_evidence_state` in Python or
+`payload.completion_evidence_state` on a `coding_evidence_snapshot` JSONL event.
+The immutable snapshot derives this state from the current run's counters and
+the latest structured outcome. A new run starts at `no_mutation` even when it
+shares a Session with an earlier run.
+
+| State | Evidence in this run |
+| --- | --- |
+| `no_mutation` | No structured edit, command execution or process start has been observed. |
+| `execution_only` | A command or process started without a recorded structured edit. |
+| `unverified` | A structured edit occurred and no marked verification has started. |
+| `stale` | The last marked verification preceded the latest structured edit. |
+| `outcome_unknown` | Evidence is incomplete, for example when a post-edit verification was interrupted. |
+| `exit_zero` | The latest post-edit marked command exited with code zero. |
+| `exit_nonzero` | The latest post-edit marked command exited with a nonzero code. |
+| `tool_error` | The latest post-edit marked command failed at the tool boundary. |
+
+A new verification attempt clears the previous outcome immediately. For
+calls within one model step, `verifications_since_last_mutation` distinguishes
+edit then check from check then edit. A general command can count as execution
+while leaving the edit unverified. Only structured edits invalidate earlier
+checks. Shell writes and external changes can escape this accounting.
+
+The default coding completion policy uses the derived state and retains the existing
+one-recheck limit and reasons. A repair following a failed check can still
+be accepted with stale evidence. Exit zero only describes the marked command.
+The benchmark verifier determines task success independently. The derived
+state is an additive live JSONL v1 field and stays out of TaskState, Session,
+RunRecord and BenchmarkResult.
+
+#### Fresh verification policy (M30.3.2)
+
+One-shot `--fresh-verification` selects `FreshVerificationPolicy()` in place
+of the default coding policy. Python callers can pass it to Agent or
+BenchmarkRunner as `completion_policy`. The policy uses observed evidence.
+It does not infer intent from the prompt, commands or stdout.
+
+- Without a structured mutation it accepts the candidate, including
+  execution-only runs. This also covers edits made solely through a shell.
+- After an edit, missing, stale and unknown verification request one
+  reconsideration with reason `verification_missing`, `verification_stale`
+  or `verification_unknown`. A nonzero exit or tool error retains the
+  existing failure reason. Reconsideration is bounded to one per run.
+- After a marked zero exit, optional guidance suggests reporting the outcome
+  if the check covers the request. Further work remains available.
+- With only one logical step or one physical attempt left at the start of a
+  request, or no tool calls left, `FinalAnswerSelector` exposes no tools.
+  This includes a run configured with one step. A candidate is retained when
+  a recheck would consume the reserved answer opportunity. The skip reason
+  is `final_answer_reserve` unless a prior limit already prevents the recheck.
+  Summaries must leave two model attempts available before taking a new
+  attempt. The reservation also applies to retries and context recovery.
+
+Guidance uses spare input capacity only. The optional
+`context_built.completion_guidance_tokens` count is included in estimated
+request totals. The selector strategy `FinalAnswer` is visible on
+`model_started` and in RunRecord invocations. These mechanisms cannot
+guarantee an answer, a fresh verification or task success. The benchmark
+oracle remains independent.
+
+#### Request budgets and evidence scope (M30.3.3)
+
+The original `CompletionPolicy` contract still requires only `max_rechecks`
+and `assess`. A policy explicitly inherits `AnswerReservationPolicy` to
+reserve an answer and provide `guidance`. Unrelated attributes on existing
+policies are ignored. `RequestBudget` uses the current execution counters
+to decide whether a summary can run and whether only an answer fits.
+The Agent applies those decisions through the existing selector and
+context preparation paths. Authorization remains with ToolPolicy.
+
+When a retry or context recovery takes the last physical attempt, the
+Agent preserves the prepared history, drops obsolete tool instructions
+and uses any spare capacity for final guidance. It does not run another
+summary. The actual selection governs dispatch. The live `model_started`
+event describes the original logical request and the RunRecord invocation
+describes its final selection. A provider failure or an invalid response
+can still exhaust the budget.
+
+The snapshot and live JSONL field `execution_after_check` tracks a command
+or process start following the last marked check, including in the same
+batch. A new marked check resets it. The original exit code stays intact.
+For a post-edit zero exit followed by further execution, fresh verification
+suppresses the success hint and requests one bounded reconsideration with
+`verification_unknown`. Even a harmless command can cause this conservative
+recheck. An execution-only run has no observed structured edit and can
+still finish. Shell writes, running background processes and external
+changes are outside this evidence guarantee.
+
+#### Skills and completion policy
 
 M21.2 adds Skills-lite: a frozen, versioned procedural-guidance value and a
 strict package-resource loader for PureHarness's small built-in Skill document
@@ -258,7 +427,7 @@ legitimate unchanged polling or repeated reads can still produce a warning.
 Future diagnosis may combine this evidence with other facts when considering
 `PLANNING_FAILURE` or `RECOVERY_FAILURE`; M22's current rules remain unchanged.
 
-M24.3B adds a separate `StagnationAdvisoryPolicy`, enabled only by
+M24.3B introduced the long-window mode of `StagnationAdvisoryPolicy`, enabled by
 `Agent(stagnation_advisory=True)` or the one-shot CLI's `--stagnation-advisory`.
 The incremental factual tracker shares the offline evaluator's exact rules;
 the policy, not the evaluator or event listeners, controls guidance. After a
@@ -287,6 +456,26 @@ the explicit one-shot opt-in as its only experiment intervention, retaining
 its pinned install, model restriction, 300 steps, and 8000 history-token budget.
 This is advisory-only intervention, not automatic stopping, verification,
 mutation, or recovery. A signal clearing is not proof of task progress.
+
+M30.2 adds a mutually exclusive short-window mode via
+`Agent(budget_advisory=True)` or one-shot `--budget-advisory`. The window is
+fixed at two consecutive steps of unchanged repeated observations from
+tools declared READ without side effects. It uses registered tool metadata
+rather than the offline coding tool names. The first read establishes a
+baseline. An inactive step clears comparisons. An error or possible effect
+breaks the window, but reads after the last such action in a mixed batch
+can seed the next comparison. The shared delivery cap and rearming rules
+apply. Explicit context limits suppress a hint that would displace selected
+history. All execution limits remain hard.
+
+The `runtime_advisory_emitted` event uses `kind=budget` and includes
+`remaining_steps`, `remaining_model_attempts` and `remaining_tool_calls`.
+Counts are snapshots at logical step start including the upcoming request.
+Unconfigured physical limits are null. Retries and summaries consume the
+same physical attempt allowance. A retry retains the original snapshot.
+The prompt recommends reporting unresolved work when no tool calls remain
+or the step or attempt allowance is down to one. The model still chooses
+its response and the completion policy still applies.
 
 M24.3C adds offline-only `ProgressGapEvaluator` and frozen
 `ProgressGapEvidence`, independently of strict stagnation and its advisory
@@ -358,8 +547,9 @@ independent context-recovery budget remains. Otherwise it returns `FAIL`.
 
 The defaults `max_model_retries=1` and `max_context_recoveries=1` permit one
 same-context model retry and one smaller-context rebuild respectively. Both
-stay on the same logical Agent step and reuse its TaskState and selected tools.
-Neither mutates Session nor adds a correction instruction. The latest
+stay on the same logical Agent step and reuse its TaskState. Selection is
+reused unless an explicit answer reservation takes effect on the retry.
+Neither mutates Session. The latest
 classified failure remains available as `last_runtime_failure` even when a
 later attempt succeeds; after a successful overflow recovery it therefore
 retains the overflow unless a later failure supersedes it. Ordinary tool and
@@ -765,7 +955,7 @@ additional emergency tiers remain deferred.
 
 `Session` contains the ordered `Message`, `ToolCall`, and `ToolResult` history.
 It owns only this in-memory domain state: `append()` extends the history and
-`snapshot()` returns a new list for context/runtime consumers. The history is
+`snapshot()` returns a deep copy for context/runtime consumers. The history is
 the source of truth. `Session` does not own file paths, serialization, schema
 versions, or persistence identity.
 
@@ -899,8 +1089,11 @@ and is intentionally not named an execution-error count.
 RunRecord JSON-compatible serialization supports two explicit versions with the
 same persisted structure. Version 1 retains the original closed end-reason set:
 `completed`, `max_steps_exceeded`, `model_error`, `context_error`,
-`tool_selection_error`, and `interrupted`. Version 2 adds only
-`execution_budget_exceeded`. Current writers always emit version 2; current
+`tool_selection_error`, and `interrupted`. Version 2 includes
+`execution_budget_exceeded` and now accepts `runtime_error` for unhandled
+runtime extension failures. Session and trace tool results may now include
+an integer `exit_code`. Absent values remain unknown. Older strict readers
+can reject these extended documents. Current writers always emit version 2; current
 readers preserve and validate both versions without rewriting historical data.
 Older PureHarness readers are not expected to read version 2. The outer record
 version supplies the allowed set when its nested RunTrace is deserialized, so a
@@ -920,9 +1113,10 @@ tool call and result, so evidence distinguishes approve/deny without replaying
 the handler.
 
 On `KeyboardInterrupt`, Agent finalizes the active record with
-`end_reason="interrupted"` and restores Session to its pre-run length. Completed
-step evidence can remain in the RunRecord, but no partial ToolCall is committed
-to durable conversation state. A tool may already have produced an external
+`end_reason="interrupted"` and retains the prefix through the last closed
+call/result pair, reverting to pre-run history when none completed.
+A partially executed batch can have closed pairs in Session even though
+RunTrace records only completed steps. A tool may already have produced an external
 side effect when interruption arrives; the runtime deliberately records no
 guess and never retries or resumes that call automatically.
 
@@ -1196,7 +1390,7 @@ Event payloads use the following current contract:
 | `context_build_failed` | `step`, `reason`, `error_type` |
 | `execution_budget_exhausted` | `step`, `resource`, `used`, `limit`, and optional batch `requested` / `remaining` |
 | `progress_snapshot` | `step`, completed logical steps, physical model attempts/tool calls, successful/failed tool results, unique/repeated/max-identical tool-action counts, model retries, context recoveries, proactive pressure count, provider overflow count, and `terminal` |
-| `coding_evidence_snapshot` | `step`, structured mutation count, command execution/error counts, process start/poll/stop and error counts, executions and explicit verification attempts since latest mutation, verification zero/non-zero/Tool-error totals and latest factual outcome/exit code/step, last mutation/execution steps, and `terminal` |
+| `coding_evidence_snapshot` | `step`, `completion_evidence_state`, structured mutation count, command execution/error counts, process start/poll/stop and error counts, executions and explicit verification attempts since latest mutation, verification zero/non-zero/Tool-error totals and latest factual outcome/exit code/step, last mutation/execution steps, and `terminal` |
 | `model_started` | `step`, selector strategy, registered/exposed counts, selected/all schema-token estimates, estimated savings |
 | `model_retrying` | `step`, next `attempt`, `max_attempts`, `error_type`, `failure_category` |
 | `model_completed` | `step`, `output_kind`, `tool_call_count` |
@@ -1380,8 +1574,8 @@ or timeout raises `ExecutionError`; the backend does not create Agent-domain
 failures.
 
 `LocalExecutionBackend` uses argv execution without a shell, captures text
-stdout/stderr, enforces the supplied timeout, uses the supplied cwd, and inherits
-the host environment. It runs with host process privileges and is **not a
+stdout/stderr, enforces the supplied timeout, uses the supplied cwd, and forwards
+an allowlist of environment settings. It runs with host process privileges and is **not a
 sandbox**; it is suitable only for trusted local execution. The coding-tool
 factory creates one local backend by default for backward compatibility, while
 allowing a different backend to be injected.
@@ -1697,8 +1891,8 @@ still belongs to ToolPolicy. Selector configuration must not be used as proof
 that an operation is safe.
 
 Command-based coding tools use the replaceable `ExecutionBackend` port. The
-default `LocalExecutionBackend` invokes a host subprocess, inherits the host
-environment, and provides no isolation; it is retained for lightweight, trusted
+default `LocalExecutionBackend` invokes a host subprocess, filters the child
+environment, and provides no isolation. It is retained for lightweight, trusted
 local use. Explicit `DockerExecutionBackend` injection adds the practical
 container controls described above without changing Agent or tool semantics.
 

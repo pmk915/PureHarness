@@ -1,0 +1,578 @@
+{
+  "model": "deepseek-v4-flash",
+  "history_budget": 600,
+  "orders": {
+    "long_horizon": [
+      "CDAB"
+    ]
+  },
+  "total": {
+    "attempts": 34,
+    "input_tokens": 52294,
+    "cached_input_tokens": 33024,
+    "output_tokens": 2219,
+    "estimated_usd": 0.004320972
+  },
+  "cases": [
+    {
+      "task": "long_horizon",
+      "arm": "A",
+      "runs": 1,
+      "successes": 0,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "max_steps_exceeded"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 12540,
+        "cached_input_tokens": 8320,
+        "output_tokens": 464,
+        "estimated_usd": 0.00093636
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "max_steps_exceeded",
+          "task_success": false,
+          "oracle_exit_code": 1,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 10,
+          "successful_edit_calls": 0,
+          "failed_edit_calls": 0,
+          "last_marked_check": null,
+          "marked_checks_since_last_edit": null,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 0,
+              "unchanged": true
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 3,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 4,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 2,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 5,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 6,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 8,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 9,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 7,
+              "unchanged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "long_horizon",
+      "arm": "B",
+      "runs": 1,
+      "successes": 0,
+      "marker_visible": null,
+      "summary_visible": 0,
+      "end_reasons": [
+        "max_steps_exceeded"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 12529,
+        "cached_input_tokens": 8320,
+        "output_tokens": 493,
+        "estimated_usd": 0.00095211
+      },
+      "summary": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.0
+      },
+      "diagnostics": [
+        {
+          "end_reason": "max_steps_exceeded",
+          "task_success": false,
+          "oracle_exit_code": 1,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 11,
+          "successful_edit_calls": 0,
+          "failed_edit_calls": 0,
+          "last_marked_check": null,
+          "marked_checks_since_last_edit": null,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 0,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 2,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 3,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 4,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 6,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 5,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 7,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 8,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 10,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 9,
+              "unchanged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "long_horizon",
+      "arm": "C",
+      "runs": 1,
+      "successes": 0,
+      "marker_visible": null,
+      "summary_visible": 1,
+      "end_reasons": [
+        "max_steps_exceeded"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 12915,
+        "cached_input_tokens": 8576,
+        "output_tokens": 552,
+        "estimated_usd": 0.001007778
+      },
+      "summary": {
+        "attempts": 1,
+        "input_tokens": 773,
+        "cached_input_tokens": 0,
+        "output_tokens": 49,
+        "estimated_usd": 0.00014535
+      },
+      "diagnostics": [
+        {
+          "end_reason": "max_steps_exceeded",
+          "task_success": false,
+          "oracle_exit_code": 1,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 13,
+          "successful_edit_calls": 0,
+          "failed_edit_calls": 0,
+          "last_marked_check": null,
+          "marked_checks_since_last_edit": null,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 0,
+              "unchanged": true
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": true
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 3,
+              "unchanged": true
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 2,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 5,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 4,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 7,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 8,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 6,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 9,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 10,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 12,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 11,
+              "unchanged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "long_horizon",
+      "arm": "D",
+      "runs": 1,
+      "successes": 0,
+      "marker_visible": null,
+      "summary_visible": 1,
+      "end_reasons": [
+        "max_steps_exceeded"
+      ],
+      "main": {
+        "attempts": 8,
+        "input_tokens": 13017,
+        "cached_input_tokens": 7808,
+        "output_tokens": 616,
+        "estimated_usd": 0.001174374
+      },
+      "summary": {
+        "attempts": 1,
+        "input_tokens": 520,
+        "cached_input_tokens": 0,
+        "output_tokens": 45,
+        "estimated_usd": 0.000105
+      },
+      "diagnostics": [
+        {
+          "end_reason": "max_steps_exceeded",
+          "task_success": false,
+          "oracle_exit_code": 1,
+          "tool_errors": 0,
+          "unpaired_calls": 0,
+          "unchanged_repeated_reads": 14,
+          "successful_edit_calls": 0,
+          "failed_edit_calls": 0,
+          "last_marked_check": null,
+          "marked_checks_since_last_edit": null,
+          "timeline": [
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 0,
+              "tool": "read_file",
+              "error": false
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 0,
+              "unchanged": true
+            },
+            {
+              "step": 1,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 1,
+              "unchanged": true
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 3,
+              "unchanged": true
+            },
+            {
+              "step": 2,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 2,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 5,
+              "unchanged": true
+            },
+            {
+              "step": 3,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 4,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 7,
+              "unchanged": true
+            },
+            {
+              "step": 4,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 6,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 9,
+              "unchanged": true
+            },
+            {
+              "step": 5,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 8,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 11,
+              "unchanged": true
+            },
+            {
+              "step": 6,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 10,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 13,
+              "unchanged": true
+            },
+            {
+              "step": 7,
+              "tool": "read_file",
+              "error": false,
+              "repeat_of": 12,
+              "unchanged": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

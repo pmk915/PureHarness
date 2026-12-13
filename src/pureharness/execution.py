@@ -43,6 +43,16 @@ class ExecutionBackend(Protocol):
         ...
 
 
+def local_process_environment() -> dict[str, str]:
+    """Forward a minimal runtime environment to local commands and jobs."""
+    allowed = {"PATH", "HOME", "LANG", "TZ", "TMPDIR", "TEMP", "TMP",
+               "SYSTEMROOT", "PATHEXT", "VIRTUAL_ENV", "TERM"}
+    return {
+        key: value for key, value in os.environ.items()
+        if key.upper() in allowed or key.startswith("LC_")
+    }
+
+
 class LocalExecutionBackend:
     """Execute trusted commands with host privileges; this is not a sandbox."""
 
@@ -62,6 +72,7 @@ class LocalExecutionBackend:
             completed = subprocess.run(
                 argv,
                 cwd=cwd,
+                env=local_process_environment(),
                 capture_output=True,
                 text=True,
                 timeout=timeout,
