@@ -26,6 +26,7 @@ AgentEventType = Literal[
     "tool_policy_evaluated",
     "workspace_precondition_failed",
     "workspace_mutated",
+    "command_workspace_observed",
     "approval_requested",
     "approval_granted",
     "approval_denied",
@@ -38,6 +39,14 @@ AgentEventType = Literal[
 
 
 class AgentEventData(TypedDict, total=False):
+    outcome: str
+    exit_code: int | None
+    created_count: int
+    modified_count: int
+    deleted_count: int
+    unknown_count: int
+    scan_bytes: int | None
+    scan_seconds: float
     kind: str
     summary_attempts: int
     working_set_retained: int
@@ -79,6 +88,7 @@ class AgentEventData(TypedDict, total=False):
     estimated_skill_tokens: int
     estimated_task_state_tokens: int
     completion_guidance_tokens: int
+    verification_context_tokens: int
     completion_recheck_present: bool
     estimated_completion_recheck_tokens: int
     context_window_tokens: int
@@ -137,6 +147,7 @@ class AgentEventData(TypedDict, total=False):
     last_execution_step: int | None
     last_verification_outcome: str | None
     completion_evidence_state: str
+    fresh_verification_state: str
     execution_after_check: bool
     last_verification_exit_code: int | None
     last_verification_step: int | None
@@ -194,6 +205,24 @@ class AgentEvent:
     )
     run_id: str | None = None
     session_id: str | None = None
+
+
+class ToolEventBuffer:
+    """Optional run resource for one diagnostic event per synchronous tool call."""
+
+    _pending_event: AgentEvent | None = None
+
+    def reset_run_state(self) -> None:
+        self._pending_event = None
+
+    def cleanup_run_state(self) -> None:
+        self._pending_event = None
+
+    def take_event(self, name: str, step: int, call_id: str | None) -> AgentEvent | None:
+        event, self._pending_event = self._pending_event, None
+        if event is not None:
+            event.data.update(name=name, step=step, call_id=call_id)
+        return event
 
 
 _REDACTED = "[REDACTED]"

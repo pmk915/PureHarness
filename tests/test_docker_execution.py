@@ -656,3 +656,86 @@ def test_docker_stale_probe_uses_live_continuation_only_after_recheck(
     assert result["live"]["attempts"] == (2 if fresh else 0)
     assert result["marked_checks_since_last_edit"] == int(fresh)
     assert result["last_marked_check"] == ("zero" if fresh else "nonzero")
+
+
+def test_docker_workspace_tracking_observes_bind_mount_after_nonzero(tmp_path, docker_integration_image):
+    from pureharness.cli import main
+    from pureharness.messages import Message, ToolCall
+
+    (tmp_path / "active.txt").write_text("stable\n")
+    (tmp_path / "sub").mkdir()
+    task = ToolCall("run_command", {
+        "cwd": "sub",
+        "argv": [
+            "python3", "-c",
+            "from pathlib import Path; Path('../active.txt').write_text('preview'); raise SystemExit(3)",
+        ],
+    }, "drift")
+
+    class Script:
+        def __init__(self):
+            self.responses = iter([[task], Message("assistant", "done"), Message("assistant", "done")])
+
+        def generate(self, messages, tools):
+            return next(self.responses)
+
+    lines = []
+    assert main(["run", "test", "--workspace", str(tmp_path), "--output", "jsonl",
+                 "--track-workspace-changes", "--docker-commands"],
+                model_factory=lambda _: Script(), output_fn=lines.append) == 0
+    event, = [row for row in map(json.loads, lines) if row["event"] == "command_workspace_observed"]
+    payload = event["payload"]
+    assert payload["call_id"] == "drift"
+    assert payload["modified_count"] == 1 and payload["unknown_count"] == 0
+    assert payload["exit_code"] == 3
+    assert (tmp_path / "active.txt").read_text() == "preview"
+    assert "active.txt" not in json.dumps(event)
+
+
+@pytest.mark.parametrize("write", [False, True])
+def test_docker_tracked_freshness_and_working_set(tmp_path, docker_integration_image, write):
+    from pureharness.cli import main
+    from pureharness.messages import Message, ToolCall, ToolResult
+
+    (tmp_path / "keep").write_text("original")
+    (tmp_path / "target").write_text("start")
+
+    def command(key, source, purpose):
+        return ToolCall("run_command", {
+            "argv": ["python3", "-c", "from pathlib import Path; " + source], "purpose": purpose,
+        }, key)
+
+    class Script:
+        def __init__(self):
+            self.requests = []
+            self.outputs = iter([
+                [ToolCall("read_file", {"path": name}, name) for name in ("keep", "target")],
+                [ToolCall("apply_patch", {
+                    "path": "target", "old_text": "start", "new_text": "fixed",
+                }, "edit"), command("check", "assert Path('target').read_text() == 'fixed'", "verification")],
+                [ToolCall("read_file", {"path": "target"}, "fresh"),
+                 command("general", "Path('target').write_text('drift')" if write
+                         else "assert Path('target').is_file()", "general")],
+                Message("assistant", "candidate"), Message("assistant", "reviewed"),
+            ])
+
+        def generate(self, messages, tools):
+            self.requests.append(messages)
+            return next(self.outputs)
+
+    model = Script()
+    lines = []
+    assert main(["run", "test", "--workspace", str(tmp_path), "--output", "jsonl",
+                 "--docker-commands", "--track-workspace-changes", "--fresh-verification",
+                 "--working-set", "--history-token-budget", "2000"],
+                model_factory=lambda _: model, output_fn=lines.append) == 0
+    events = list(map(json.loads, lines))
+    reasons = [e["payload"]["reason"] for e in events if e["event"] == "completion_recheck_requested"]
+    assert reasons == (["verification_stale"] if write else [])
+    reads = [r.call_id for r in model.requests[3] if isinstance(r, ToolResult) and r.name == "read_file"]
+    assert reads == (["keep"] if write else ["keep", "fresh"])
+    evidence = [e["payload"] for e in events if e["event"] == "coding_evidence_snapshot"][-1]
+    assert evidence["fresh_verification_state"] == ("stale" if write else "exit_zero")
+    assert evidence["workspace_mutations"] == 1
+    assert evidence["last_verification_exit_code"] == 0
+    assert len(model.requests) == (5 if write else 4)

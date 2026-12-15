@@ -116,15 +116,25 @@ never replace raw history.
 | `--working-set --history-token-budget 600` | Prioritize recent whole-file reads. After a command, retain only confirmed unchanged reads. The pilot used 600 estimated history tokens. |
 | `--summary-model MODEL` | Send eligible raw tool pairs to another model. Requires a history budget or context limits. Review sensitive data and extra costs first. |
 | `--state-after-history` | Move dynamic state after history for cache experiments. |
+| `--track-workspace-changes` | Report bounded workspace change counts around each `run_command`, locally or with Docker. Adds two scans per command. [Event fields](docs/observability.md#command-workspace-evidence) [Scan costs and coverage](benchmarks/v2/workspace_tracking.md) |
 | `--budget-advisory` | Show remaining budget after two unchanged repeated read-only steps. Mutually exclusive with `--stagnation-advisory`. |
+| `--verification-context` | Show the latest marked check, exit status and freshness when space permits. [Evidence and cost](benchmarks/v2/evidence_retention.md#m343-optional-verification-context) |
 | `--fresh-verification` | Request at most one recheck after an edit. Reserve the final step or attempt, including retries, for a tool-free answer. A one-step run exposes no tools. |
 
 Use `run --output jsonl` and inspect `payload.completion_evidence_state` on
 `coding_evidence_snapshot` events. A marked zero exit describes a command.
-Shell writes can escape structured edit tracking.
+Combine `--track-workspace-changes` with `--working-set` or `--fresh-verification`
+to discard affected reads or flag stale checks. Inspect `payload.fresh_verification_state`
+for the [bounded freshness assessment](docs/architecture.md#working-set-and-verification-freshness-m323).
 [Context settings](docs/architecture.md#run-local-context-and-optional-experiments) · [Verification limits](docs/architecture.md#request-budgets-and-evidence-scope-m3033)
 
 ## Benchmark results
+
+[Benchmark v2](benchmarks/v2/README.md) tracks evidence across long tasks.
+In a [four-run Docker pilot](benchmarks/v2/verification_pilot.md), both
+runs with verification context passed the external verifier, as did one
+baseline run. The failed baseline never reached a marked check. The sample
+is too small to attribute the difference to the new option.
 
 In a [working set pilot](benchmarks/results/m29-adaptive.json),
 `deepseek-v4-flash` ran once per configuration on each of three fixtures

@@ -1,0 +1,192 @@
+{
+  "totals": {
+    "baseline": {
+      "passes": 3,
+      "completed": 3,
+      "tokens_per_pass": 14146.666666666666,
+      "attempts": 22,
+      "input_tokens": 40346,
+      "cached_input_tokens": 24576,
+      "output_tokens": 2094,
+      "recheck_requests": 0,
+      "marked_checks": 6,
+      "commands": 7,
+      "scans": 0,
+      "changed": 0,
+      "incomplete": 0
+    },
+    "tracked": {
+      "passes": 3,
+      "completed": 3,
+      "tokens_per_pass": 13893.333333333334,
+      "attempts": 22,
+      "input_tokens": 39706,
+      "cached_input_tokens": 24448,
+      "output_tokens": 1974,
+      "recheck_requests": 0,
+      "marked_checks": 5,
+      "commands": 6,
+      "scans": 6,
+      "changed": 0,
+      "incomplete": 0
+    }
+  },
+  "cases": [
+    {
+      "task": "long_horizon",
+      "arm": "baseline",
+      "passed": true,
+      "end": "completed",
+      "usage": {
+        "attempts": 8,
+        "input_tokens": 12790,
+        "cached_input_tokens": 7168,
+        "output_tokens": 664
+      },
+      "recheck_requests": 0,
+      "marked_checks": 2,
+      "repeated_actions": {
+        "exploration": 0,
+        "verification_zero": 0,
+        "verification_nonzero": 0
+      },
+      "commands": 2,
+      "scans": 0,
+      "changed": 0,
+      "incomplete": 0,
+      "scan_ms": 0,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600
+    },
+    {
+      "task": "long_horizon",
+      "arm": "tracked",
+      "passed": true,
+      "end": "completed",
+      "usage": {
+        "attempts": 8,
+        "input_tokens": 12560,
+        "cached_input_tokens": 7168,
+        "output_tokens": 532
+      },
+      "recheck_requests": 0,
+      "marked_checks": 2,
+      "repeated_actions": {
+        "exploration": 0,
+        "verification_zero": 0,
+        "verification_nonzero": 1
+      },
+      "commands": 2,
+      "scans": 2,
+      "changed": 0,
+      "incomplete": 0,
+      "scan_ms": 0.633,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600
+    },
+    {
+      "task": "multi_file",
+      "arm": "tracked",
+      "passed": true,
+      "end": "completed",
+      "usage": {
+        "attempts": 6,
+        "input_tokens": 12093,
+        "cached_input_tokens": 8192,
+        "output_tokens": 718
+      },
+      "recheck_requests": 0,
+      "marked_checks": 1,
+      "repeated_actions": {
+        "exploration": 0,
+        "verification_zero": 0,
+        "verification_nonzero": 0
+      },
+      "commands": 1,
+      "scans": 1,
+      "changed": 0,
+      "incomplete": 0,
+      "scan_ms": 0.266,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600
+    },
+    {
+      "task": "multi_file",
+      "arm": "baseline",
+      "passed": true,
+      "end": "completed",
+      "usage": {
+        "attempts": 6,
+        "input_tokens": 12362,
+        "cached_input_tokens": 8320,
+        "output_tokens": 675
+      },
+      "recheck_requests": 0,
+      "marked_checks": 1,
+      "repeated_actions": {
+        "exploration": 0,
+        "verification_zero": 0,
+        "verification_nonzero": 0
+      },
+      "commands": 1,
+      "scans": 0,
+      "changed": 0,
+      "incomplete": 0,
+      "scan_ms": 0,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600
+    },
+    {
+      "task": "large_output",
+      "arm": "baseline",
+      "passed": true,
+      "end": "completed",
+      "usage": {
+        "attempts": 8,
+        "input_tokens": 15194,
+        "cached_input_tokens": 9088,
+        "output_tokens": 755
+      },
+      "recheck_requests": 0,
+      "marked_checks": 3,
+      "repeated_actions": {
+        "exploration": 0,
+        "verification_zero": 0,
+        "verification_nonzero": 0
+      },
+      "commands": 4,
+      "scans": 0,
+      "changed": 0,
+      "incomplete": 0,
+      "scan_ms": 0,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600
+    },
+    {
+      "task": "large_output",
+      "arm": "tracked",
+      "passed": true,
+      "end": "completed",
+      "usage": {
+        "attempts": 8,
+        "input_tokens": 15053,
+        "cached_input_tokens": 9088,
+        "output_tokens": 724
+      },
+      "recheck_requests": 0,
+      "marked_checks": 2,
+      "repeated_actions": {
+        "exploration": 0,
+        "verification_zero": 0,
+        "verification_nonzero": 0
+      },
+      "commands": 3,
+      "scans": 3,
+      "changed": 0,
+      "incomplete": 0,
+      "scan_ms": 1.043,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600
+    }
+  ]
+}

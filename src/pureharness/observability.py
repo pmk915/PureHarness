@@ -48,6 +48,7 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("estimated_skill_tokens", "estimated_skill_tokens"),
         ("estimated_task_state_tokens", "estimated_task_state_tokens"),
         ("completion_guidance_tokens", "completion_guidance_tokens"),
+        ("verification_context_tokens", "verification_context_tokens"),
         ("completion_recheck_present", "completion_recheck_present"),
         (
             "estimated_completion_recheck_tokens",
@@ -195,6 +196,7 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
     "coding_evidence_snapshot": (
         ("completion_evidence_state", "completion_evidence_state"),
         ("execution_after_check", "execution_after_check"),
+        ("fresh_verification_state", "fresh_verification_state"),
         ("workspace_mutations", "workspace_mutations"),
         ("command_executions", "command_executions"),
         ("command_tool_errors", "command_tool_errors"),
@@ -264,6 +266,18 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("path", "path"),
         ("reason", "reason"),
         ("change", "change"),
+    ),
+    "command_workspace_observed": (
+        ("name", "tool_name"),
+        ("call_id", "call_id"),
+        ("outcome", "outcome"),
+        ("exit_code", "exit_code"),
+        ("created_count", "created_count"),
+        ("modified_count", "modified_count"),
+        ("deleted_count", "deleted_count"),
+        ("unknown_count", "unknown_count"),
+        ("scan_bytes", "scan_bytes"),
+        ("scan_seconds", "scan_seconds"),
     ),
     "workspace_mutated": (
         ("name", "tool_name"),

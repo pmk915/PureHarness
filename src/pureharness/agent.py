@@ -16,6 +16,7 @@ from pureharness.completion import (
     CompletionReason,
     CompletionRecheckSkipReason,
     render_completion_recheck,
+    render_verification_context,
 )
 from pureharness.context import (
     CompiledContext,
@@ -25,7 +26,7 @@ from pureharness.context import (
     ContextCompileError,
     ContextLimits,
 )
-from pureharness.events import AgentEvent, safe_arguments_preview
+from pureharness.events import AgentEvent, ToolEventBuffer, safe_arguments_preview
 from pureharness.stagnation import (
     StagnationEvaluator,
     StagnationObservation,
@@ -111,6 +112,8 @@ class _PreparedContext:
     advisory_budget: AdvisoryBudget | None = None
     completion_guidance: Message | None = None
     completion_guidance_tokens: int = 0
+    verification_item: Message | None = None
+    verification_context_tokens: int = 0
 
     @property
     def needs_request(self) -> bool:
@@ -124,7 +127,7 @@ class _PreparedContext:
     def model_items(self) -> list[AgentItem]:
         guidance = [item for item in (
             self.task_state_item, self.completion_recheck_item,
-            self.stagnation_advisory_item, self.completion_guidance,
+            self.stagnation_advisory_item, self.completion_guidance, self.verification_item,
         ) if item is not None]
         history = self.compiled.items
         if self.required_request and self.needs_request:
@@ -161,7 +164,11 @@ class Agent:
         state_after_history: bool = False,
         incremental_context: bool = True,
         budget_advisory: bool = False,
+        verification_context: bool = False,
     ):
+        if not isinstance(verification_context, bool):
+            raise ValueError("verification_context must be bool")
+        self.verification_context = verification_context
         if not isinstance(state_after_history, bool):
             raise ValueError("state_after_history must be bool")
         if summary_policy is not None and not isinstance(summary_policy, SummaryPolicy):
@@ -671,7 +678,7 @@ class Agent:
         )
         if self.context_limits is None:
             prepared = self._augment_history(prepared, history)
-            prepared = self._add_completion_guidance(step, prepared)
+            prepared = self._add_optional_context(step, prepared)
             self._emit_context_built(step, history, prepared)
         return prepared
 
@@ -684,6 +691,20 @@ class Agent:
 
     def _final_answer_reserved(self, step: int) -> bool:
         return self._request_budget.answer_only(self.max_steps - step)
+
+    def _add_optional_context(
+        self, step: int, prepared: _PreparedContext, spare_tokens: int | None = None,
+    ) -> _PreparedContext:
+        prepared = self._add_completion_guidance(step, prepared, spare_tokens)
+        if not self.verification_context:
+            return prepared
+        item = render_verification_context(self.coding_evidence_snapshot)
+        if item is None:
+            return prepared
+        cost = self.context_builder.estimate_tokens([item])
+        if spare_tokens is not None and cost + prepared.completion_guidance_tokens > spare_tokens:
+            return prepared
+        return replace(prepared, verification_item=item, verification_context_tokens=cost)
 
     def _add_completion_guidance(
         self, step: int, prepared: _PreparedContext, spare_tokens: int | None = None,
@@ -751,11 +772,12 @@ class Agent:
             final_prepared.compiled.estimated_tokens
             + non_history_tokens
         )
-        final_prepared = self._add_completion_guidance(
+        final_prepared = self._add_optional_context(
             step, final_prepared, usable_input_tokens - estimated_request_tokens,
         )
-        estimated_request_tokens += final_prepared.completion_guidance_tokens
-        available_history_tokens -= final_prepared.completion_guidance_tokens
+        optional_tokens = final_prepared.completion_guidance_tokens + final_prepared.verification_context_tokens
+        estimated_request_tokens += optional_tokens
+        available_history_tokens -= optional_tokens
         self._emit_context_built(
             step,
             history,
@@ -815,6 +837,8 @@ class Agent:
             prepared.estimated_task_state_tokens,
             prepared.estimated_completion_recheck_tokens,
         )
+        if prepared.verification_item is not None:
+            data["verification_context_tokens"] = prepared.verification_context_tokens
         if prepared.completion_guidance is not None:
             data["completion_guidance_tokens"] = prepared.completion_guidance_tokens
         if self._summary:
@@ -1176,6 +1200,7 @@ class Agent:
         prepared = replace(
             previous, completion_recheck_item=None, estimated_completion_recheck_tokens=0,
             completion_guidance=None, completion_guidance_tokens=0,
+            verification_item=None, verification_context_tokens=0,
             stagnation_advisory_item=None, estimated_stagnation_advisory_tokens=0,
             advisory_budget=None,
         )
@@ -1184,7 +1209,7 @@ class Agent:
             spare = (self.context_limits.usable_input_tokens
                      - prepared.compiled.estimated_tokens
                      - prepared.estimated_skill_tokens - prepared.estimated_task_state_tokens)
-        return self._add_completion_guidance(step, prepared, spare)
+        return self._add_optional_context(step, prepared, spare)
 
     def _recover_context(
         self,
@@ -1231,6 +1256,7 @@ class Agent:
             + previous.estimated_task_state_tokens
             + previous.estimated_completion_recheck_tokens
             + previous.completion_guidance_tokens
+            + previous.verification_context_tokens
             + previous.estimated_stagnation_advisory_tokens
             + selection.estimated_tool_schema_tokens
         )
@@ -1770,6 +1796,7 @@ class Agent:
             "workspace_mutations": snapshot.workspace_mutations,
             "completion_evidence_state": snapshot.completion_evidence_state.value,
             "execution_after_check": snapshot.execution_after_check,
+            "fresh_verification_state": snapshot.fresh_verification_state.value,
             "command_executions": snapshot.command_executions,
             "command_tool_errors": snapshot.command_tool_errors,
             "process_starts": snapshot.process_starts,
@@ -1865,6 +1892,7 @@ class Agent:
                     tool,
                     tool_call.arguments,
                     step=step,
+                    call_id=tool_call.call_id if self.verification_context else None,
                 )
                 self._emit(
                     AgentEvent(
@@ -1988,6 +2016,13 @@ class Agent:
             except Exception as exc:
                 content = f"Tool error: {type(exc).__name__}: {exc}"
                 is_error = True
+            finally:
+                if started_tool is not None and isinstance(started_tool.run_resource, ToolEventBuffer):
+                    event = started_tool.run_resource.take_event(
+                        started_tool.name, step, tool_call.call_id,
+                    )
+                    if event is not None:
+                        self._emit(event)
 
             tool_result = ToolResult(
                 name=tool_call.name,

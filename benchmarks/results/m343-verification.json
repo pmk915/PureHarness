@@ -1,0 +1,488 @@
+[
+  {
+    "budget": 600,
+    "arm": "recent",
+    "scenario": "correct",
+    "steps": 22,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "recent",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "passed": false,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "recent",
+    "scenario": "late_drift",
+    "steps": 24,
+    "passed": false,
+    "check": "stale",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          23
+        ]
+      ],
+      "stale": [
+        [
+          24,
+          24
+        ]
+      ]
+    },
+    "added_tokens": 360,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "recent",
+    "scenario": "repeat",
+    "steps": 25,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          25
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 400,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "compact",
+    "scenario": "correct",
+    "steps": 22,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "compact",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "passed": false,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "compact",
+    "scenario": "late_drift",
+    "steps": 24,
+    "passed": false,
+    "check": "stale",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          23
+        ]
+      ],
+      "stale": [
+        [
+          24,
+          24
+        ]
+      ]
+    },
+    "added_tokens": 360,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "compact",
+    "scenario": "repeat",
+    "steps": 25,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          25
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 400,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "working_set",
+    "scenario": "correct",
+    "steps": 22,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "working_set",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "passed": false,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "working_set",
+    "scenario": "late_drift",
+    "steps": 24,
+    "passed": false,
+    "check": "stale",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          23
+        ]
+      ],
+      "stale": [
+        [
+          24,
+          24
+        ]
+      ]
+    },
+    "added_tokens": 360,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 600,
+    "arm": "working_set",
+    "scenario": "repeat",
+    "steps": 25,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          25
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 400,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "recent",
+    "scenario": "correct",
+    "steps": 22,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "recent",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "passed": false,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "recent",
+    "scenario": "late_drift",
+    "steps": 24,
+    "passed": false,
+    "check": "stale",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          23
+        ]
+      ],
+      "stale": [
+        [
+          24,
+          24
+        ]
+      ]
+    },
+    "added_tokens": 360,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "recent",
+    "scenario": "repeat",
+    "steps": 25,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          25
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 400,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "compact",
+    "scenario": "correct",
+    "steps": 22,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "compact",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "passed": false,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "compact",
+    "scenario": "late_drift",
+    "steps": 24,
+    "passed": false,
+    "check": "stale",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          23
+        ]
+      ],
+      "stale": [
+        [
+          24,
+          24
+        ]
+      ]
+    },
+    "added_tokens": 360,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "compact",
+    "scenario": "repeat",
+    "steps": 25,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          25
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 400,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "working_set",
+    "scenario": "correct",
+    "steps": 22,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "working_set",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "passed": false,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          22
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 280,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "working_set",
+    "scenario": "late_drift",
+    "steps": 24,
+    "passed": false,
+    "check": "stale",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          23
+        ]
+      ],
+      "stale": [
+        [
+          24,
+          24
+        ]
+      ]
+    },
+    "added_tokens": 360,
+    "max_added_per_request": 40
+  },
+  {
+    "budget": 2400,
+    "arm": "working_set",
+    "scenario": "repeat",
+    "steps": 25,
+    "passed": true,
+    "check": "zero",
+    "verification_windows": {
+      "fresh": [
+        [
+          16,
+          25
+        ]
+      ],
+      "stale": []
+    },
+    "added_tokens": 400,
+    "max_added_per_request": 40
+  }
+]

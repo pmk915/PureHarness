@@ -1,0 +1,221 @@
+[
+  {
+    "effect": "read",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "baseline",
+    "passed": true,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 0,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "read",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "tracked",
+    "passed": true,
+    "recheck_requests": 0,
+    "marked_checks": 1,
+    "scans": 2,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "nonzero",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "baseline",
+    "passed": true,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 0,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "nonzero",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "tracked",
+    "passed": true,
+    "recheck_requests": 0,
+    "marked_checks": 1,
+    "scans": 2,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "overwrite",
+    "visible": [
+      "archive"
+    ],
+    "arm": "baseline",
+    "passed": false,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 0,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "overwrite",
+    "visible": [
+      "archive"
+    ],
+    "arm": "tracked",
+    "passed": false,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 3,
+    "changed": 1,
+    "incomplete": 0
+  },
+  {
+    "effect": "newline",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "baseline",
+    "passed": false,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 0,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "newline",
+    "visible": [
+      "archive"
+    ],
+    "arm": "tracked",
+    "passed": false,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 3,
+    "changed": 1,
+    "incomplete": 0
+  },
+  {
+    "effect": "delete",
+    "visible": [
+      "archive"
+    ],
+    "arm": "baseline",
+    "passed": false,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 0,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "delete",
+    "visible": [
+      "archive"
+    ],
+    "arm": "tracked",
+    "passed": false,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 3,
+    "changed": 1,
+    "incomplete": 0
+  },
+  {
+    "effect": "create",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "baseline",
+    "passed": true,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 0,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "create",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "tracked",
+    "passed": true,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 3,
+    "changed": 1,
+    "incomplete": 0
+  },
+  {
+    "effect": "oversize",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "baseline",
+    "passed": true,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 0,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "oversize",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "tracked",
+    "passed": true,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 3,
+    "changed": 0,
+    "incomplete": 2
+  },
+  {
+    "effect": "excluded",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "baseline",
+    "passed": true,
+    "recheck_requests": 1,
+    "marked_checks": 2,
+    "scans": 0,
+    "changed": 0,
+    "incomplete": 0
+  },
+  {
+    "effect": "excluded",
+    "visible": [
+      "active",
+      "archive"
+    ],
+    "arm": "tracked",
+    "passed": true,
+    "recheck_requests": 0,
+    "marked_checks": 1,
+    "scans": 2,
+    "changed": 0,
+    "incomplete": 0
+  }
+]

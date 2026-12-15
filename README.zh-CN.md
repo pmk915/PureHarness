@@ -109,15 +109,23 @@ flowchart TD
 | `--working-set --history-token-budget 600` | 优先保留近期整文件读取。命令运行后，只保留确认未变化的读取。600 是试验使用的历史 Token 估算预算。 |
 | `--summary-model MODEL` | 将符合条件的原始工具参数和结果发送给摘要模型。需要配置历史预算或上下文限制，请先评估敏感信息与额外费用。 |
 | `--state-after-history` | 将动态状态置于历史之后，便于比较缓存用量。 |
+| `--track-workspace-changes` | 在本地或 Docker 中每次执行 `run_command` 前后各扫描一次工作区，报告扫描范围内的变化数量。[事件字段](docs/observability.md#command-workspace-evidence) [扫描开销与覆盖范围](benchmarks/v2/workspace_tracking.md) |
 | `--budget-advisory` | 连续两步仅重复读取且结果未变时提示剩余预算。与 `--stagnation-advisory` 互斥。 |
+| `--verification-context` | 容量允许时向模型展示最近一次标记验证的调用标识、结果和时效状态。[评测与开销](benchmarks/v2/evidence_retention.md#m343-optional-verification-context) |
 | `--fresh-verification` | 修改后最多请求一次复查。最后一步或最后一次模型调用只用于回答，包括重试。仅配置一步时没有可用工具。 |
 
 使用 `run --output jsonl` 可在 `coding_evidence_snapshot` 事件中查看
 `payload.completion_evidence_state`。退出码为零只说明标记的命令成功结束。
-Shell 写入可能未被结构化修改记录捕获。
+搭配 `--track-workspace-changes` 时，`--working-set` 会淘汰受影响的文件读取，
+`--fresh-verification` 会根据扫描结果判断验证是否过期。可在 `payload.fresh_verification_state`
+查看[判断结果和适用范围](docs/architecture.md#working-set-and-verification-freshness-m323)。
 [上下文配置](docs/architecture.md#run-local-context-and-optional-experiments) · [验证边界](docs/architecture.md#request-budgets-and-evidence-scope-m3033)
 
 ## 实验结果
+
+[Benchmark v2](benchmarks/v2/README.md) 记录长任务中各类证据的可见区间。
+[四次 Docker 对照实验](benchmarks/v2/verification_pilot.md)中，开启验证上下文的两次运行均通过独立验收，
+基线通过一次。失败的基线没有执行标记验证。样本很小，无法将差异归因于新选项。
 
 [工作集试验](benchmarks/results/m29-adaptive.json)使用 `deepseek-v4-flash`，
 每种配置在三个任务上各运行一次，历史预算为估算的 600 个 Token。独立验证器检查最终工作区。

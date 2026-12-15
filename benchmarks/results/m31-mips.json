@@ -1,0 +1,59 @@
+{
+  "terminal-bench-2.1_make-mips-interpreter_advisory-repeat2_afca7d2.json": {
+    "steps": 300,
+    "end": "max_steps_exceeded",
+    "tools": {
+      "list_files": 15,
+      "run_command": 220,
+      "read_file": 205,
+      "read_file_range": 3,
+      "git_status": 1
+    },
+    "commands_without_exit_code": 220,
+    "successful_edit_steps": [],
+    "repeated_actions": {
+      "exploration": 146,
+      "verification_zero": 0,
+      "verification_nonzero": 0
+    }
+  },
+  "terminal-bench-2.1_make-mips-interpreter_advisory_afca7d2.json": {
+    "steps": 300,
+    "end": "max_steps_exceeded",
+    "tools": {
+      "list_files": 12,
+      "run_command": 209,
+      "read_file": 173,
+      "search_text": 2,
+      "write_file": 2,
+      "git_status": 1
+    },
+    "commands_without_exit_code": 209,
+    "successful_edit_steps": [
+      136
+    ],
+    "repeated_actions": {
+      "exploration": 85,
+      "verification_zero": 0,
+      "verification_nonzero": 0
+    }
+  },
+  "terminal-bench-2.1_make-mips-interpreter_baseline_83abbf4.json": {
+    "steps": 300,
+    "end": "max_steps_exceeded",
+    "tools": {
+      "list_files": 30,
+      "run_command": 189,
+      "read_file": 225,
+      "find_files": 1,
+      "search_text": 2
+    },
+    "commands_without_exit_code": 189,
+    "successful_edit_steps": [],
+    "repeated_actions": {
+      "exploration": 149,
+      "verification_zero": 0,
+      "verification_nonzero": 0
+    }
+  }
+}

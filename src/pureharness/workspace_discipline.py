@@ -10,6 +10,7 @@ from typing import Literal
 from pureharness.messages import AgentItem, ToolCall, ToolResult
 from pureharness.tool_executor import ToolPreconditionError
 from pureharness.tools import Tool
+from pureharness.verification import CommandEvidenceBuffer
 
 
 def resolve_workspace_path(workspace: Path, path: str) -> Path:
@@ -268,11 +269,14 @@ class WorkspaceDiscipline:
             current_text,
         )
 
-    def _confirm_reads(self) -> ConfirmedReads:
+    def _confirm_reads(self, eligible: frozenset[str] | None = None) -> ConfirmedReads:
         # Bounded, best-effort evidence only. Never grant edit permissions here.
         remaining = 4 * 1024 * 1024
         confirmed = []
         for path in islice(reversed(self._read_versions), 64):
+            # A byte-stable command interval alone cannot confirm an older read.
+            if eligible is not None and path not in eligible:
+                continue
             try:
                 target = self.workspace / path
                 if target.resolve(strict=True) != target or not target.is_file():
@@ -299,6 +303,9 @@ class WorkspaceDiscipline:
         result: object,
     ) -> object | None:
         if self.confirm_after_command and tool.name == "run_command":
+            tracker = tool.run_resource
+            if isinstance(tracker, CommandEvidenceBuffer):
+                return self._confirm_reads(tracker.impact.stable_paths)
             return self._confirm_reads()
         if not isinstance(prepared, _PreparedWorkspaceAction):
             return None

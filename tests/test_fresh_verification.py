@@ -247,3 +247,80 @@ def test_later_execution_limits_assurance_without_rewriting_check(tmp_path, same
                for e in events(agent, "coding_evidence_snapshot"))
     assert not agent.coding_evidence_snapshot.execution_after_check
     assert "Completion Evidence] exit_zero" in str(agent.model.requests[-1][0])
+
+
+def verification_items(request):
+    return [m.content for m in request[0] if isinstance(m, Message) and m.role == "system"
+            and m.content.startswith("[PureHarness Latest Verification]")]
+
+
+@pytest.mark.parametrize("calls,codes,status", [
+    ([EDIT, check("ok")], [0], "exit_code=0 status=fresh"),
+    ([check("old"), EDIT], [0], "exit_code=0 status=stale"),
+    ([EDIT, check("ok"), check("later", "general")], [0, 0], "exit_code=0 status=unknown"),
+    ([EDIT, check("failed")], [2], "exit_code=2 status=exit_nonzero"),
+    ([EDIT, check("error")], [None], "tool_error status=tool_error"),
+    ([check("only")], [0], "exit_code=0 status=no_observed_edit"),
+])
+def test_verification_context_is_run_local_and_policy_independent(tmp_path, calls, codes, status):
+    agent = agent_for(tmp_path, [[*calls], DONE, DONE], codes, verification_context=True)
+    agent.completion_policy = None
+    assert agent.run("first") == "done"
+    assert not verification_items(agent.model.requests[0])
+    item, = verification_items(agent.model.requests[1])
+    assert item.endswith(f"purpose=verification {status}")
+    assert "ignored" not in item
+    assert "Latest Verification" not in str(agent.session.items)
+    assert "Latest Verification" not in agent.last_run_record.to_json()
+    assert agent.run("second") == "done"
+    assert not verification_items(agent.model.requests[-1])
+
+
+def test_latest_only_and_retry_with_unsafe_identifier(tmp_path):
+    outputs = [[EDIT, check("old"), check("unsafe id\ntext")], RecoverableModelError("once"), DONE]
+    agent = agent_for(tmp_path, outputs, [1, 0], verification_context=True,
+                      execution_budget=ExecutionBudget(max_model_attempts=3))
+    assert agent.run("task") == "done"
+    for request in agent.model.requests[1:]:
+        item, = verification_items(request)
+        assert "run_command #2 purpose=verification exit_code=0 status=fresh" in item
+        assert "unsafe" not in item and "old" not in item
+    assert not agent.model.requests[-1][1]
+
+
+def test_optional_verification_uses_spare_capacity_only(tmp_path):
+    def run(name, capacity, enabled):
+        root = tmp_path / name
+        root.mkdir()
+        agent = agent_for(root, [[EDIT, check("ok")], DONE], [0], verification_context=enabled,
+                          context_limits=ContextLimits(capacity + 1, 1))
+        assert agent.run("task") == "done"
+        return agent.model.requests[-1], events(agent, "context_built")[-1]
+
+    baseline, original = run("baseline", 16000, False)
+    assert not verification_items(baseline)
+    capacity = original["estimated_request_tokens"]
+    request, roomy = run("roomy", 16000, True)
+    assert "call_id=ok" in verification_items(request)[0]
+    cost = roomy["verification_context_tokens"]
+    assert roomy["estimated_request_tokens"] == capacity + cost
+    tight, event = run("tight", capacity + cost - 1, True)
+    assert tight[0] == baseline[0]
+    assert "verification_context_tokens" not in event
+    assert event["estimated_request_tokens"] == capacity
+    exact, event = run("exact", capacity + cost, True)
+    assert exact[0] == request[0]
+    assert event["estimated_request_tokens"] == capacity + cost
+
+
+def test_cli_verification_context_without_answer_reservation(tmp_path):
+    model = Script([[ToolCall("run_command", {"argv": ["python3", "-V"],
+                                               "purpose": "verification"}, "version")], DONE])
+    lines = []
+    assert main(["run", "inspect", "--workspace", str(tmp_path), "--verification-context",
+                 "--max-steps", "2", "--output", "jsonl"],
+                model_factory=lambda _: model, output_fn=lines.append) == 0
+    assert model.requests[-1][1]
+    assert "call_id=version" in verification_items(model.requests[-1])[0]
+    contexts = [e["payload"] for e in map(json.loads, lines) if e["event"] == "context_built"]
+    assert contexts[-1]["verification_context_tokens"] > 0

@@ -20,6 +20,7 @@ from pureharness.benchmark import (
 )
 from pureharness.coding_tools import create_coding_tools
 from pureharness.coding_working_set import coding_working_set
+from pureharness.command_workspace import CommandWorkspaceTracker
 from pureharness.completion import FreshVerificationPolicy, default_coding_completion_policy
 from pureharness.context import (
     ContextBudget,
@@ -199,6 +200,12 @@ class PlainTerminalRenderer:
             )
         elif event.type == "tool_started":
             self.output(f"[tool] {data['name']}")
+        elif event.type == "command_workspace_observed":
+            self.output(
+                f"[workspace] {data['outcome']} created={data['created_count']} "
+                f"modified={data['modified_count']} deleted={data['deleted_count']} "
+                f"unknown={data['unknown_count']}"
+            )
         elif event.type == "tool_completed":
             status = "error" if data["is_error"] else "ok"
             self.output(f"[tool] {data['name']} ({status})")
@@ -274,6 +281,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument("prompt")
     run_parser.add_argument(
+        "--track-workspace-changes", action="store_true",
+        help="Scan workspace files before and after run_command and report change counts.",
+    )
+    run_parser.add_argument(
         "--docker-commands", action="store_true",
         help="Run command and Git tools in Docker and omit background process tools.",
     )
@@ -287,6 +298,10 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--state-after-history", action="store_true",
         help="Experiment with placing changing guidance after the history.",
+    )
+    run_parser.add_argument(
+        "--verification-context", action="store_true",
+        help="Show the latest marked check and its freshness in model requests when space permits.",
     )
     run_parser.add_argument(
         "--fresh-verification", action="store_true",
@@ -839,12 +854,16 @@ def _run_once(
         if not context_limits and not arguments.history_token_budget:
             raise CLIError("--summary-model needs a history budget or context limits")
         context_arguments["summary_policy"] = SummaryPolicy(model_factory(arguments.summary_model))
+    if arguments.verification_context:
+        context_arguments["verification_context"] = True
     if arguments.fresh_verification:
         context_arguments["fresh_verification"] = True
     if arguments.budget_advisory:
         context_arguments["budget_advisory"] = True
     if arguments.state_after_history:
         context_arguments["state_after_history"] = True
+    if arguments.track_workspace_changes:
+        context_arguments["workspace_tracker"] = CommandWorkspaceTracker()
     if arguments.docker_commands:
         context_arguments["docker_commands"] = True
     agent = _create_agent(
@@ -1005,16 +1024,19 @@ def _create_agent(
     stagnation_advisory: bool = False,
     budget_advisory: bool = False,
     fresh_verification: bool = False,
+    verification_context: bool = False,
     docker_commands: bool = False,
+    workspace_tracker: CommandWorkspaceTracker | None = None,
     summary_policy: SummaryPolicy | None = None,
     state_after_history: bool = False,
 ) -> Agent:
     registry = ToolRegistry()
-    tools = (
-        create_coding_tools(workspace, execution_backend=DockerExecutionBackend(workspace))
-        if docker_commands else create_coding_tools(workspace)
-    )
-    for tool in tools:
+    tool_options = {}
+    if docker_commands:
+        tool_options["execution_backend"] = DockerExecutionBackend(workspace)
+    if workspace_tracker is not None:
+        tool_options["workspace_tracker"] = workspace_tracker
+    for tool in create_coding_tools(workspace, **tool_options):
         if docker_commands and tool.name in {"start_process", "poll_process", "stop_process"}:
             continue
         registry.register(tool)
@@ -1049,6 +1071,7 @@ def _create_agent(
         budget_advisory=budget_advisory,
         summary_policy=summary_policy,
         state_after_history=state_after_history,
+        verification_context=verification_context,
     )
 
 

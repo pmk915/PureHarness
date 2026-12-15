@@ -3,6 +3,7 @@ import re
 from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 
+from pureharness.command_workspace import CommandWorkspaceTracker
 from pureharness.execution import (
     ExecutionBackend,
     LocalExecutionBackend,
@@ -14,7 +15,7 @@ from pureharness.processes import (
     UnavailableProcessManager,
 )
 from pureharness.tools import RiskLevel, Tool
-from pureharness.verification import CommandPurpose, CommandToolObservation
+from pureharness.verification import CommandImpact, CommandPurpose, CommandToolObservation
 from pureharness.workspace_discipline import (
     resolve_workspace_path as _resolve_workspace_path,
     workspace_relative_path as _relative_path,
@@ -792,6 +793,7 @@ def create_run_command_tool(
     workspace: Path,
     timeout_seconds: float = _DEFAULT_COMMAND_TIMEOUT_SECONDS,
     *,
+    workspace_tracker: CommandWorkspaceTracker | None = None,
     execution_backend: ExecutionBackend | None = None,
 ) -> Tool:
     backend = (
@@ -807,6 +809,9 @@ def create_run_command_tool(
         timeout_seconds: float = default_timeout_seconds,
         purpose: str = CommandPurpose.GENERAL.value,
     ) -> CommandToolObservation:
+        if workspace_tracker is not None:
+            # Validation can fail before a backend call. Never reuse the prior delta.
+            workspace_tracker.impact = CommandImpact()
         if not argv:
             raise ValueError(
                 "Command argv must not be empty."
@@ -829,11 +834,12 @@ def create_run_command_tool(
                 f"Command cwd is not a directory inside workspace: {cwd}"
             )
 
-        result = backend.execute(
-            argv,
-            cwd=command_cwd,
-            timeout=timeout_seconds,
-        )
+        if workspace_tracker is None:
+            result = backend.execute(argv, cwd=command_cwd, timeout=timeout_seconds)
+        else:
+            result = workspace_tracker.execute(
+                backend, workspace, argv, cwd=command_cwd, timeout=timeout_seconds,
+            )
 
         content = (
             f"exit_code: {result.exit_code}\n"
@@ -898,6 +904,7 @@ def create_run_command_tool(
             "required": ["argv"],
         },
         function=run_command,
+        run_resource=workspace_tracker,
         category="execution",
         risk_level=RiskLevel.EXECUTE,
         side_effects=True,
@@ -1155,6 +1162,7 @@ def create_git_diff_tool(
 def create_coding_tools(
     workspace: Path,
     *,
+    workspace_tracker: CommandWorkspaceTracker | None = None,
     execution_backend: ExecutionBackend | None = None,
     process_manager: ProcessManager | None = None,
 ) -> list[Tool]:
@@ -1182,6 +1190,7 @@ def create_coding_tools(
         create_apply_patch_tool(workspace),
         create_run_command_tool(
             workspace,
+            workspace_tracker=workspace_tracker,
             execution_backend=backend,
         ),
         *create_process_tools(

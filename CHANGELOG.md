@@ -1,3 +1,14 @@
+# Unreleased
+
+- One-shot runs can track bounded workspace changes around commands with
+  `--track-workspace-changes`. Python callers can opt in to command-local
+  fingerprint reuse. Both features are disabled by default.
+- `--verification-context` shows the latest marked check and its freshness
+  when space permits. Live JSONL v1 adds workspace observations, the fresh
+  verification state and optional verification-context cost.
+- [Benchmark v2](benchmarks/v2/README.md) adds offline failure analysis,
+  migration and workspace fixtures, visibility windows and paired pilots.
+
 # PureHarness 0.2.0
 
 This release adds optional context and verification policies for long-running

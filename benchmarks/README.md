@@ -4,6 +4,16 @@ This directory contains a small, deterministic benchmark for comparing
 PureHarness context and tool-exposure configurations. It is not a leaderboard
 or a general benchmark platform.
 
+[Benchmark v2](v2/README.md) adds offline failure analysis, metrics for saved
+experiments and eight scripted controls. Run `.venv/bin/python -m scripts.m31 --history`
+to inspect the archived pilots without executing tools or calling models.
+
+The [workspace tracking report](v2/workspace_tracking.md) compares local
+scan costs, scripted command effects and paired Docker runs with a live model.
+
+The [route migration baseline](v2/route_migration.md) measures access to early
+constraints and later checks across 22–25 steps without a model API.
+
 ## What is measured
 
 Each case is one task and one named configuration in a fresh copied workspace.

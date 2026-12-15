@@ -1,0 +1,150 @@
+{
+  "totals": {
+    "baseline": {
+      "passed": 1,
+      "checks": 2,
+      "repeated_checks": 0,
+      "rechecks": 0,
+      "view_estimate": 0,
+      "attempts": 34,
+      "input_tokens": 68559,
+      "cached_input_tokens": 35840,
+      "output_tokens": 2166,
+      "total_tokens": 70725,
+      "completed": 2,
+      "completed_but_failed": 1,
+      "runs_with_checks": 1,
+      "requests_with_view": 0
+    },
+    "view": {
+      "passed": 2,
+      "checks": 3,
+      "repeated_checks": 0,
+      "rechecks": 0,
+      "view_estimate": 782,
+      "attempts": 29,
+      "input_tokens": 59219,
+      "cached_input_tokens": 32128,
+      "output_tokens": 2256,
+      "total_tokens": 61475,
+      "completed": 2,
+      "completed_but_failed": 0,
+      "runs_with_checks": 2,
+      "requests_with_view": 17
+    }
+  },
+  "cases": [
+    {
+      "task": "route_migration",
+      "arm": "baseline",
+      "limit": 26,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600,
+      "usage": {
+        "attempts": 26,
+        "input_tokens": 54705,
+        "cached_input_tokens": 27520,
+        "output_tokens": 1336
+      },
+      "statuses": {},
+      "view_estimate": 0,
+      "checks": 0,
+      "repeated_checks": 0,
+      "rechecks": 0,
+      "passed": false,
+      "end": "completed",
+      "check": "no_observed_edit",
+      "pairs": 33,
+      "repeats": 13,
+      "spans": 4,
+      "tool_errors": 1,
+      "failed_check": false,
+      "later_zero": false
+    },
+    {
+      "task": "route_migration",
+      "arm": "view",
+      "limit": 26,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600,
+      "usage": {
+        "attempts": 24,
+        "input_tokens": 50879,
+        "cached_input_tokens": 27264,
+        "output_tokens": 1763
+      },
+      "statuses": {
+        "fresh": 16
+      },
+      "view_estimate": 736,
+      "checks": 2,
+      "repeated_checks": 0,
+      "rechecks": 0,
+      "passed": true,
+      "end": "completed",
+      "check": "no_observed_edit",
+      "pairs": 24,
+      "repeats": 0,
+      "spans": 0,
+      "tool_errors": 1,
+      "failed_check": false,
+      "later_zero": false
+    },
+    {
+      "task": "long_horizon",
+      "arm": "view",
+      "limit": 10,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600,
+      "usage": {
+        "attempts": 5,
+        "input_tokens": 8340,
+        "cached_input_tokens": 4864,
+        "output_tokens": 493
+      },
+      "statuses": {
+        "fresh": 1
+      },
+      "view_estimate": 46,
+      "checks": 1,
+      "repeated_checks": 0,
+      "rechecks": 0,
+      "passed": true,
+      "end": "completed",
+      "check": "zero",
+      "pairs": 7,
+      "repeats": 0,
+      "spans": 0,
+      "tool_errors": 0,
+      "failed_check": false,
+      "later_zero": false
+    },
+    {
+      "task": "long_horizon",
+      "arm": "baseline",
+      "limit": 10,
+      "model": "deepseek-v4-flash",
+      "history_budget": 600,
+      "usage": {
+        "attempts": 8,
+        "input_tokens": 13854,
+        "cached_input_tokens": 8320,
+        "output_tokens": 830
+      },
+      "statuses": {},
+      "view_estimate": 0,
+      "checks": 2,
+      "repeated_checks": 0,
+      "rechecks": 0,
+      "passed": true,
+      "end": "completed",
+      "check": "zero",
+      "pairs": 10,
+      "repeats": 0,
+      "spans": 0,
+      "tool_errors": 0,
+      "failed_check": false,
+      "later_zero": false
+    }
+  ]
+}

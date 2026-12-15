@@ -1,6 +1,30 @@
 from dataclasses import dataclass
 from enum import Enum
 
+from pureharness.events import ToolEventBuffer
+
+
+@dataclass(frozen=True)
+class CommandImpact:
+    """Run-local facts for working-set confirmation and verification freshness."""
+
+    stable_paths: frozenset[str] = frozenset()
+    changed: bool = False
+    incomplete: bool = True
+    gap_changed: bool = False
+    gap_unknown: bool = True
+
+
+class CommandEvidenceBuffer(ToolEventBuffer):
+    """Typed per-call evidence shared independently of the scan implementation."""
+
+    impact = CommandImpact()
+
+    def take_impact(self) -> CommandImpact:
+        # Working-set confirmation has already read the path filter.
+        impact, self.impact = self.impact, CommandImpact()
+        return impact
+
 
 class CommandPurpose(str, Enum):
     GENERAL = "general"

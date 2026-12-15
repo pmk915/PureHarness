@@ -111,6 +111,32 @@ It contains no content, patch text, fingerprint, or absolute host path. Failed,
 blocked, denied, and merely requested mutations do not emit it. The event is
 additive within JSONL wire schema version 1.
 
+#### Command workspace evidence
+
+With one-shot `--track-workspace-changes`, a `command_workspace_observed`
+JSONL v1 event follows each attempted native command backend call, before
+`tool_completed` or the terminal interruption. Rejected or invalid calls
+that never reach the backend have no such event. The envelope carries the
+run identity and step.
+
+| Payload | Meaning |
+| --- | --- |
+| `tool_name`, `call_id` | Native command and provider call identity |
+| `outcome` | `returned`, `timeout`, `error` or `interrupted` |
+| `exit_code` | Returned process code, including nonzero, or null |
+| `created_count`, `modified_count`, `deleted_count` | Known regular-file differences in scope |
+| `unknown_count` | Number of uncertain paths or subtree roots, including the root on scan failure |
+| `scan_bytes` | Bytes read across both captures or null if a capture failed |
+| `scan_seconds` | Combined scan and comparison time excluding backend and observer time |
+
+The event omits paths, fingerprints, command text and file contents. Other
+events such as `tool_started` can still contain argument previews. A positive
+unknown count prevents a clean conclusion even if all known counts are zero.
+Concurrent writers can contribute changes. See the
+[scope and limits](architecture.md#workspace-file-evidence-m321).
+
+#### Progress and coding evidence
+
 `progress_snapshot` reports deterministic facts for the current
 `Agent.run()`. Its payload is:
 
@@ -150,6 +176,9 @@ which describes general runtime activity. Its payload is:
 
 | Field | Meaning |
 | --- | --- |
+| `completion_evidence_state` | Verification relative to the latest structured edit |
+| `execution_after_check` | Whether a later command or process start was observed |
+| `fresh_verification_state` | State used by the optional fresh policy, including tracked changes and uncertainty |
 | `workspace_mutations` | Successful structured `write_file` / `apply_patch` mutations reported by Workspace Discipline |
 | `command_executions` | `run_command` operations that reached `tool_started` |
 | `command_tool_errors` | Started `run_command` operations whose ToolResult has `is_error=true` |
@@ -166,6 +195,12 @@ which describes general runtime activity. Its payload is:
 | `last_verification_exit_code` | Latest completed verification process exit code, including negative values, or `null` for none/pending/Tool error |
 | `last_verification_step` | Latest started verification step, or `null` |
 | `terminal` | Whether this is the Run's final coding-evidence snapshot |
+
+For example, a marked check after a structured edit can still have
+`last_verification_exit_code=0` and `completion_evidence_state=exit_zero`
+when a subsequent general command changes a file. With tracking enabled,
+`fresh_verification_state` then reports `stale`. See the
+[policy rules](architecture.md#working-set-and-verification-freshness-m323).
 
 The tracker follows sequential tool-call order, including a mutation followed by
 execution in the same logical batch. A later mutation resets
@@ -319,6 +354,13 @@ again, `context_window_exceeded` is followed by `agent_failed` without
 `context_build_failed`. Both M18.4B events are additive within live-event JSONL
 schema version 1.
 
+With `--verification-context`, the optional JSONL v1 `context_built`
+field `verification_context_tokens` counts the estimated cost of the
+latest verification message when included. It is separate from history,
+task state and completion guidance. The field is absent before any marked
+check or when the message does not fit. It measures context construction,
+not billed usage or physical retries.
+
 When explicit context limits are configured, `context_built` adds these optional
 payload fields:
 
@@ -333,7 +375,7 @@ payload fields:
 | `bounded_history_applied` | Whether history was recompiled under that bound |
 
 Non-history estimates include active Skills, enabled TaskState, pending
-completion-recheck and stagnation-advisory guidance, and selected/exposed tool
+completion rechecks, stagnation and completion guidance, verification context, and exposed tool
 schemas. Absent or disabled components contribute zero. The configured history
 budget
 (including CLI `--history-token-budget`) bounds compiled history, not the total

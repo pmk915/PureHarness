@@ -11,6 +11,7 @@ from typing import ClassVar
 from pureharness.agent import Agent
 from pureharness.coding_tools import create_coding_tools
 from pureharness.coding_working_set import coding_working_set
+from pureharness.command_workspace import CommandWorkspaceTracker
 from pureharness.completion import (
     CompletionPolicy,
     default_coding_completion_policy,
@@ -543,11 +544,13 @@ class BenchmarkRunner:
         model_factory: ModelFactory,
         *,
         agent_backend_factory: Callable[[Path], ExecutionBackend] | None = None,
+        workspace_tracker_factory: Callable[[], CommandWorkspaceTracker] | None = None,
         execution_budget: ExecutionBudget | None = None,
         incremental_context: bool = True,
         budget_advisory: bool = False,
         summary_policy: SummaryPolicy | None = None,
         state_after_history: bool = False,
+        verification_context: bool = False,
         verification_backend: ExecutionBackend | None = None,
         verification_timeout_seconds: float = (
             DEFAULT_VERIFICATION_TIMEOUT_SECONDS
@@ -575,11 +578,13 @@ class BenchmarkRunner:
 
         self.model_factory = model_factory
         self.agent_backend_factory = agent_backend_factory
+        self.workspace_tracker_factory = workspace_tracker_factory
         self.execution_budget = execution_budget
         self.incremental_context = incremental_context
         self.budget_advisory = budget_advisory
         self.summary_policy = summary_policy
         self.state_after_history = state_after_history
+        self.verification_context = verification_context
         self.verification_backend = (
             verification_backend
             if verification_backend is not None
@@ -673,6 +678,10 @@ class BenchmarkRunner:
             for tool in create_coding_tools(
                 workspace,
                 execution_backend=agent_backend,
+                workspace_tracker=(
+                    self.workspace_tracker_factory() if self.workspace_tracker_factory is not None
+                    else None
+                ),
             ):
                 registry.register(tool)
 
@@ -706,6 +715,7 @@ class BenchmarkRunner:
                 budget_advisory=self.budget_advisory,
                 summary_policy=self.summary_policy,
                 state_after_history=self.state_after_history,
+                verification_context=self.verification_context,
             )
             agent_error_type: str | None = None
 

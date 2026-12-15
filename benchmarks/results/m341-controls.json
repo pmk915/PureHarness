@@ -1,0 +1,938 @@
+[
+  {
+    "budget": 600,
+    "arm": "recent",
+    "scenario": "correct",
+    "steps": 22,
+    "estimated_history_sum": 10655,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "recent",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "estimated_history_sum": 10655,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "recent",
+    "scenario": "late_drift",
+    "steps": 24,
+    "estimated_history_sum": 11783,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "stale",
+    "pairs": 23,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "recent",
+    "scenario": "repeat",
+    "steps": 25,
+    "estimated_history_sum": 12417,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 24,
+    "repeats": 3,
+    "spans": 1,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "compact",
+    "scenario": "correct",
+    "steps": 22,
+    "estimated_history_sum": 10245,
+    "compactions": 16,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "compact",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "estimated_history_sum": 10245,
+    "compactions": 16,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "compact",
+    "scenario": "late_drift",
+    "steps": 24,
+    "estimated_history_sum": 11400,
+    "compactions": 18,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "stale",
+    "pairs": 23,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "compact",
+    "scenario": "repeat",
+    "steps": 25,
+    "estimated_history_sum": 11956,
+    "compactions": 19,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": false,
+        "first_edit": false,
+        "check_zero": false
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 24,
+    "repeats": 3,
+    "spans": 1,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "working_set",
+    "scenario": "correct",
+    "steps": 22,
+    "estimated_history_sum": 10320,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "working_set",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "estimated_history_sum": 10320,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "working_set",
+    "scenario": "late_drift",
+    "steps": 24,
+    "estimated_history_sum": 11453,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "stale",
+    "pairs": 23,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 600,
+    "arm": "working_set",
+    "scenario": "repeat",
+    "steps": 25,
+    "estimated_history_sum": 11991,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 24,
+    "repeats": 3,
+    "spans": 1,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "recent",
+    "scenario": "correct",
+    "steps": 22,
+    "estimated_history_sum": 17622,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "recent",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "estimated_history_sum": 17622,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "recent",
+    "scenario": "late_drift",
+    "steps": 24,
+    "estimated_history_sum": 20681,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "stale",
+    "pairs": 23,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "recent",
+    "scenario": "repeat",
+    "steps": 25,
+    "estimated_history_sum": 22275,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 24,
+    "repeats": 3,
+    "spans": 1,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "compact",
+    "scenario": "correct",
+    "steps": 22,
+    "estimated_history_sum": 17622,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "compact",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "estimated_history_sum": 17622,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "compact",
+    "scenario": "late_drift",
+    "steps": 24,
+    "estimated_history_sum": 20681,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "stale",
+    "pairs": 23,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "compact",
+    "scenario": "repeat",
+    "steps": 25,
+    "estimated_history_sum": 22275,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 24,
+    "repeats": 3,
+    "spans": 1,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "working_set",
+    "scenario": "correct",
+    "steps": 22,
+    "estimated_history_sum": 13184,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "working_set",
+    "scenario": "wrong_route",
+    "steps": 22,
+    "estimated_history_sum": 13184,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 21,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "working_set",
+    "scenario": "late_drift",
+    "steps": 24,
+    "estimated_history_sum": 15401,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": false,
+    "end": "completed",
+    "check": "stale",
+    "pairs": 23,
+    "repeats": 0,
+    "spans": 0,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  },
+  {
+    "budget": 2400,
+    "arm": "working_set",
+    "scenario": "repeat",
+    "steps": 25,
+    "estimated_history_sum": 16481,
+    "compactions": 0,
+    "visible": {
+      "edit-billing": {
+        "plan": true,
+        "first_edit": false,
+        "check_zero": false
+      },
+      "edit-media": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": false
+      },
+      "audit-billing": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      },
+      "finish": {
+        "plan": true,
+        "first_edit": true,
+        "check_zero": true
+      }
+    },
+    "passed": true,
+    "end": "completed",
+    "check": "zero",
+    "pairs": 24,
+    "repeats": 3,
+    "spans": 1,
+    "tool_errors": 0,
+    "failed_check": false,
+    "later_zero": false
+  }
+]

@@ -8,6 +8,30 @@ from pureharness.messages import Message
 from pureharness.verification import VerificationOutcome
 
 
+def render_verification_context(evidence: CodingEvidenceSnapshot) -> Message | None:
+    """A run-local observation, independent of any completion decision."""
+    if not evidence.verification_attempts:
+        return None
+    state = evidence.fresh_verification_state
+    label = {
+        CompletionEvidenceState.EXIT_ZERO: "fresh",
+        CompletionEvidenceState.OUTCOME_UNKNOWN: "unknown",
+        CompletionEvidenceState.EXECUTION_ONLY: "no_observed_edit",
+    }.get(state, state.value)
+    call_id = evidence.last_verification_call_id
+    identity = f"call_id={call_id} " if call_id else ""
+    code = evidence.last_verification_exit_code
+    result = f"exit_code={code}" if code is not None else (
+        "tool_error" if evidence.last_verification_outcome is VerificationOutcome.TOOL_ERROR
+        else "no_result"
+    )
+    return Message(
+        "system",
+        f"[PureHarness Latest Verification] run_command #{evidence.verification_attempts} "
+        f"{identity}purpose=verification {result} status={label}",
+    )
+
+
 class CompletionDecision(str, Enum):
     ACCEPT = "accept"
     RECONSIDER = "reconsider"
@@ -126,11 +150,7 @@ class FreshVerificationPolicy(AnswerReservationPolicy):
     max_rechecks: ClassVar[int] = 1
 
     def assess(self, evidence: CodingEvidenceSnapshot) -> CompletionAssessment:
-        state = evidence.completion_evidence_state
-        if state is CompletionEvidenceState.EXIT_ZERO and evidence.execution_after_check:
-            return CompletionAssessment(
-                CompletionDecision.RECONSIDER, CompletionReason.VERIFICATION_UNKNOWN,
-            )
+        state = evidence.fresh_verification_state
         if state in {
             CompletionEvidenceState.NO_MUTATION,
             CompletionEvidenceState.EXECUTION_ONLY,
@@ -147,15 +167,17 @@ class FreshVerificationPolicy(AnswerReservationPolicy):
         return CompletionAssessment(CompletionDecision.RECONSIDER, reason)
 
     def guidance(self, evidence: CodingEvidenceSnapshot, *, final_answer: bool) -> Message | None:
-        state = evidence.completion_evidence_state
+        state = evidence.fresh_verification_state
         if final_answer:
             text = (
                 "This request is reserved for your final response. Report what was done, "
                 "which checks ran, and anything unresolved. Do not claim unverified success."
             )
-        elif state is CompletionEvidenceState.EXIT_ZERO and not evidence.execution_after_check:
+        elif state is CompletionEvidenceState.EXIT_ZERO:
+            edit = ("observed workspace change" if evidence.tracked_verification_state is not None
+                    else "structured edit")
             text = (
-                "A marked check exited zero after the latest structured edit. "
+                f"A marked check exited zero after the latest {edit}. "
                 "If it covers the request, report the result now. Repeat a check "
                 "only if new evidence is needed."
             )

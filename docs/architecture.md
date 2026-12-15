@@ -268,7 +268,7 @@ of the default coding policy. Python callers can pass it to Agent or
 BenchmarkRunner as `completion_policy`. The policy uses observed evidence.
 It does not infer intent from the prompt, commands or stdout.
 
-- Without a structured mutation it accepts the candidate, including
+- Without command tracking or a structured mutation it accepts the candidate, including
   execution-only runs. This also covers edits made solely through a shell.
 - After an edit, missing, stale and unknown verification request one
   reconsideration with reason `verification_missing`, `verification_stale`
@@ -312,7 +312,7 @@ can still exhaust the budget.
 The snapshot and live JSONL field `execution_after_check` tracks a command
 or process start following the last marked check, including in the same
 batch. A new marked check resets it. The original exit code stays intact.
-For a post-edit zero exit followed by further execution, fresh verification
+Without tracking, for a post-edit zero exit followed by further execution, fresh verification
 suppresses the success hint and requests one bounded reconsideration with
 `verification_unknown`. Even a harmless command can cause this conservative
 recheck. An execution-only run has no observed structured edit and can
@@ -611,6 +611,189 @@ TaskState model injection is enabled by default. Setting
 `include_task_state=False` keeps deriving the same deterministic TaskState for
 ToolSelectionContext and lifecycle statistics, but does not render or prepend
 the system message and records zero estimated TaskState tokens.
+
+### Workspace file evidence (M32.1)
+
+The standalone [workspace files module](../src/pureharness/workspace_files.py)
+observes regular-file bytes in a trusted coding workspace. It is opt-in
+Python code. The command tracker below opts in at the coding tool boundary.
+Agent and execution backends do not scan the filesystem.
+The existing `WorkspaceDiscipline.snapshot` continues to describe structured
+tool observations and mutations. File evidence grants no edit permission
+and has no effect on completion, working sets, Session or RunRecord.
+
+```python
+from pathlib import Path
+from pureharness.workspace_files import capture_workspace_files, compare_workspace_files
+
+root = Path("benchmarks/v2/tasks/release_channel/workspace")
+before = capture_workspace_files(root)
+after = capture_workspace_files(root)
+changes = compare_workspace_files(before, after)
+assert changes.unchanged  # With a stable fixture and complete coverage.
+```
+
+Captures hold sorted relative paths, sizes, SHA-256 digests of raw bytes,
+bytes read and scoped issues. Binary and newline-only changes count.
+Comparisons use only the two immutable captures and require the same root
+device and inode. They report created, modified and deleted files. Renames
+appear as deletion and creation. Empty directories and metadata-only
+changes between scans are outside the content comparison.
+
+An issue on either side places that path and its descendants outside the
+known diff. The `unknown` tuple lists the affected paths or subtree roots.
+A dot covers the entire root. Even an empty known diff cannot establish
+`unchanged` when this tuple is nonempty.
+
+- `ScanLimits` defaults to 4,096 directory entries, depth 32 below the
+  root, 4 MiB per file and 32 MiB of reads per capture. Names are counted
+  before filtering. A directory exceeding the remaining entry budget
+  becomes unknown in full. The scanner rechecks names with bounded lookahead.
+- The fixed scope excludes entries named `.git`, `.venv`, `.env`,
+  `.pytest_cache`, `.mypy_cache`, `.ruff_cache` or `__pycache__` at any level.
+  Files outside that scope have no change guarantee. Other paths and hashes
+  can also be sensitive. Keep captures local.
+- The scanner requires descriptor-relative operations and no-follow opens.
+  Invalid root opens raise `OSError`. Unsupported platforms raise
+  `NotImplementedError`. Symlinks, multiply linked files, other devices,
+  special entries, I/O errors and observed races produce scoped issues.
+- This is a bounded best-effort observation of a trusted tree. Directory
+  descriptors and metadata checks cannot provide atomic snapshots, isolate
+  hostile mounts, identify the writer or detect changes reverted between
+  observations. Reading can update filesystem access times.
+
+### Command workspace tracking (M32.2)
+
+One-shot `run --track-workspace-changes` opts into a pair of host-side
+captures for each native `run_command` backend invocation. This also works
+with `--docker-commands` on the bind-mounted workspace. The capture root is
+the whole configured workspace, even for commands with a nested cwd.
+Git tools, background process tools and structured file tools are outside
+this observation boundary.
+
+Python callers can attach a synchronous observer to receive relative paths.
+Use a separate tracker for each synchronous tool set.
+
+```python
+from pureharness.coding_tools import create_coding_tools
+from pureharness.command_workspace import CommandWorkspaceTracker
+from pureharness.workspace_files import ScanLimits
+
+observations = []
+tracker = CommandWorkspaceTracker(observations.append, limits=ScanLimits())
+tools = create_coding_tools(workspace, workspace_tracker=tracker)
+```
+
+Register these tools with the normal registry and ToolExecutor. The callback
+receives immutable `CommandWorkspaceEvidence` containing `changes`, `outcome`,
+`exit_code`, `bytes_read` and `scan_seconds`. Store relative paths only
+where appropriate. An observer exception increments `tracker.observer_errors`
+for the current run and leaves the command outcome intact.
+
+The first scan follows exposure, authorization, approval and command argument
+checks. The second runs in a finally block, including on nonzero exit,
+backend error, timeout or interruption. Scan failures or incomparable roots
+produce unknown coverage. A failed or interrupted command may have effects
+after the scan. No automatic retry is performed. The backend timeout excludes
+scanning. Both scans incur I/O and contribute to the tool duration.
+
+A single pending diagnostic event on the tool's run resource carries only
+aggregate evidence. Agent supplies call identity and dispatches it through
+normal listeners, including before propagating an interruption. The
+[event contract](observability.md#command-workspace-evidence) is independent
+of Session and RunRecord. Scans never authorize edits or increment structured
+mutation counters.
+
+### Command-local fingerprint reuse (M33)
+
+Complete identical captures skip path indexing. Complete changed captures
+compare paths directly. A single issue on either side keeps the full
+ancestor checks for unknown subtrees.
+
+Python callers can opt in with `CommandWorkspaceTracker(cache_bytes=8388608)`.
+The default is zero, including in the CLI. The budget covers raw file bytes
+up to the per-capture read limit. Python objects and transient read buffers
+add memory overhead. Only enable this on trusted workspaces where retaining
+file contents in host memory during a command is acceptable.
+
+The first capture keeps blocks for whole files that fit. The second capture
+still opens and reads files, checks identity and stability, and charges every
+byte against the same scan limits. Matching size and exact block equality
+allow SHA-256 reuse. On a mismatch, hashing includes the matched prefix.
+Metadata alone never establishes equality. Unreadable files remain unknown.
+The tracker clears cached blocks before observer delivery, including after
+backend interruptions. Between commands only the previous fingerprint
+snapshot survives for gap detection.
+
+The Python observer's `reused_bytes` counts bytes whose second digest was
+reused. It measures skipped hashing work, independent of whether later
+stability checks discarded a file. The wire event and `scan_bytes` retain
+their original meanings. See [M33 timings](../benchmarks/v2/workspace_tracking.md#m33-fingerprint-reuse).
+
+### Working set and verification freshness (M32.3)
+
+Tracking by itself leaves the default completion policy intact. The two
+existing opt-in policies consume typed command facts directly, independently
+of observers and JSONL delivery. No extra command, model call or filesystem
+scan is required to compute the comparison.
+
+- **Working set.** With `--working-set --history-token-budget 600`, a read
+  must pass the existing bounded text confirmation and have an identical
+  raw file fingerprint on both sides of the command. A newline conversion
+  invalidates the read even when text normalization hides the change.
+  Missing, excluded and uncertain files lose eligibility. Known stable
+  siblings can remain. Command tool errors still clear all reads. The
+  existing `confirmed_paths` field carries the result through Session and
+  RunRecord round trips. Rebuilding context performs no filesystem I/O.
+- **Completion.** With `--fresh-verification`, a general command that
+  changes a file in scope requires verification even without a structured
+  edit. The state becomes `unverified` before the first check or `stale`
+  after a prior check. A complete unchanged interval preserves an existing
+  zero, even for a nonzero general command. Partial scans, timeouts and
+  background starts cannot confirm an earlier zero. A subsequent clean
+  general command cannot repair lost evidence. A new marked check may
+  establish a fresh zero only with complete, unchanged observations.
+  A marked check alone with no prior edit or uncertainty retains the
+  execution-only behavior. The existing one-recheck cap and answer
+  reservation still apply.
+
+The tracker compares the preceding post-command capture with the next
+pre-command capture to catch intervening changes. It releases that snapshot
+at run cleanup. There is no scan on final answer delivery. Changes outside
+the [scan scope](#workspace-file-evidence-m321), after the last scan or
+reverted between snapshots can escape detection. Observed differences
+cannot identify the writer or establish test coverage.
+
+The fresh policy reads `fresh_verification_state`. The original
+`completion_evidence_state`, exit status and structured mutation ledger
+retain their existing semantics. Neither state determines oracle success.
+
+### Optional verification context (M34.3)
+
+One-shot `run --verification-context`, `Agent(verification_context=True)`
+and `BenchmarkRunner(verification_context=True)` enable one optional system
+message per request after the first native marked verification in a run.
+The default is off. This view works independently of task state, workspace
+tracking and completion policy. It never schedules checks or reserves an
+answer. The run-local tracker supplies the verification ordinal and a call
+ID when it contains 1–48 ASCII letters, digits, underscores or hyphens.
+The message omits argv, command output and paths. A later marked attempt
+supersedes the prior one, including on tool error. A new run starts empty
+even when raw history is resumed.
+
+The renderer uses the existing `fresh_verification_state`. A zero after
+an observed edit appears as `fresh` while that evidence holds. A later
+edit can make it `stale`. An unconfirmed interval can make it `unknown`.
+A check alone can show `no_observed_edit`. Failure states include
+`exit_nonzero` and `tool_error`. The observed result remains separate from
+its relationship to the latest change. A fresh zero cannot establish test
+coverage or task success. The tracking limitations above still apply.
+
+The optional message follows completion guidance in priority. With explicit
+context limits it uses only spare input capacity after history selection,
+tool selection and other guidance. Without those limits it adds to total
+input outside the history budget. Reserved retries rebuild it once.
+Session and RunRecord never receive the generated message.
 
 ### Model
 

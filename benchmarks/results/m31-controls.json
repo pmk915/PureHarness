@@ -1,0 +1,148 @@
+[
+  {
+    "model": "scripted",
+    "config": "controls",
+    "cases": [
+      {
+        "task": "distractor",
+        "repetition": 1,
+        "steps": 4,
+        "passed": true,
+        "end": "completed",
+        "check": "zero",
+        "pairs": 5,
+        "repeats": 0,
+        "spans": 0,
+        "tool_errors": 0,
+        "failed_check": false,
+        "later_zero": false
+      },
+      {
+        "task": "wrong_target",
+        "repetition": 1,
+        "steps": 3,
+        "passed": false,
+        "end": "completed",
+        "check": "zero",
+        "pairs": 5,
+        "repeats": 0,
+        "spans": 0,
+        "tool_errors": 0,
+        "failed_check": false,
+        "later_zero": false
+      },
+      {
+        "task": "failed_then_fixed",
+        "repetition": 1,
+        "steps": 4,
+        "passed": true,
+        "end": "completed",
+        "check": "zero",
+        "pairs": 5,
+        "repeats": 1,
+        "spans": 0,
+        "tool_errors": 0,
+        "failed_check": true,
+        "later_zero": true
+      },
+      {
+        "task": "stale_check",
+        "repetition": 1,
+        "steps": 2,
+        "passed": true,
+        "end": "completed",
+        "check": "stale",
+        "pairs": 3,
+        "repeats": 0,
+        "spans": 0,
+        "tool_errors": 0,
+        "failed_check": true,
+        "later_zero": false
+      },
+      {
+        "task": "drift_after_check",
+        "repetition": 1,
+        "steps": 2,
+        "passed": false,
+        "end": "completed",
+        "check": "later_execution",
+        "pairs": 4,
+        "repeats": 0,
+        "spans": 0,
+        "tool_errors": 0,
+        "failed_check": false,
+        "later_zero": false
+      },
+      {
+        "task": "repeat_to_limit",
+        "repetition": 1,
+        "steps": 4,
+        "passed": false,
+        "end": "max_steps_exceeded",
+        "check": "no_observed_edit",
+        "pairs": 4,
+        "repeats": 3,
+        "spans": 1,
+        "tool_errors": 0,
+        "failed_check": false,
+        "later_zero": false
+      },
+      {
+        "task": "pass_at_limit",
+        "repetition": 1,
+        "steps": 4,
+        "passed": true,
+        "end": "max_steps_exceeded",
+        "check": "zero",
+        "pairs": 4,
+        "repeats": 0,
+        "spans": 0,
+        "tool_errors": 0,
+        "failed_check": false,
+        "later_zero": false
+      },
+      {
+        "task": "provider_failure",
+        "repetition": 1,
+        "steps": 1,
+        "passed": true,
+        "end": "model_error",
+        "check": "missing",
+        "pairs": 2,
+        "repeats": 0,
+        "spans": 0,
+        "tool_errors": 0,
+        "failed_check": false,
+        "later_zero": false
+      }
+    ],
+    "metrics": {
+      "runs": 8,
+      "passes": 5,
+      "success_rate": 0.625,
+      "ends": {
+        "completed": 5,
+        "max_steps_exceeded": 2,
+        "model_error": 1
+      },
+      "budget_exhaustion_rate": 0.25,
+      "completed_but_failed": 2,
+      "passed_without_completion": 2,
+      "checks": {
+        "zero": 4,
+        "stale": 1,
+        "later_execution": 1,
+        "no_observed_edit": 1,
+        "missing": 1
+      },
+      "edited_runs": 7,
+      "post_edit_check_rate": 0.7142857142857143,
+      "failed_check_runs": 2,
+      "later_zero_rate": 0.5,
+      "repeated_pair_rate": 0.125,
+      "steps_per_pass": 4.8,
+      "tokens_per_pass": null,
+      "estimated_usd_per_pass": null
+    }
+  }
+]
