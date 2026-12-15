@@ -22,6 +22,7 @@ from pureharness.context import (
     TokenBudgetContextBuilder,
     WorkingSetContextBuilder,
 )
+from pureharness.events import AgentEvent
 from pureharness.execution import (
     ExecutionBackend,
     ExecutionError,
@@ -548,6 +549,7 @@ class BenchmarkRunner:
         execution_budget: ExecutionBudget | None = None,
         incremental_context: bool = True,
         budget_advisory: bool = False,
+        recovery_advisory: bool = False,
         summary_policy: SummaryPolicy | None = None,
         state_after_history: bool = False,
         verification_context: bool = False,
@@ -582,6 +584,7 @@ class BenchmarkRunner:
         self.execution_budget = execution_budget
         self.incremental_context = incremental_context
         self.budget_advisory = budget_advisory
+        self.recovery_advisory = recovery_advisory
         self.summary_policy = summary_policy
         self.state_after_history = state_after_history
         self.verification_context = verification_context
@@ -611,7 +614,10 @@ class BenchmarkRunner:
         self,
         task: BenchmarkTask,
         config: BenchmarkConfig,
+        *,
+        listener: Callable[[AgentEvent], None] | None = None,
     ) -> BenchmarkResult:
+        """Run one isolated case with an optional case-local runtime observer."""
         fixture = task.fixture_path.resolve()
         if not fixture.is_dir():
             raise BenchmarkError(
@@ -696,6 +702,7 @@ class BenchmarkRunner:
 
             agent = Agent(
                 model=model,
+                listeners=[listener] if listener is not None else None,
                 tools=registry,
                 tool_executor=ToolExecutor(
                     registry,
@@ -713,6 +720,7 @@ class BenchmarkRunner:
                 execution_budget=self.execution_budget,
                 incremental_context=self.incremental_context,
                 budget_advisory=self.budget_advisory,
+                recovery_advisory=self.recovery_advisory,
                 summary_policy=self.summary_policy,
                 state_after_history=self.state_after_history,
                 verification_context=self.verification_context,

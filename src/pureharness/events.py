@@ -147,6 +147,9 @@ class AgentEventData(TypedDict, total=False):
     last_execution_step: int | None
     last_verification_outcome: str | None
     completion_evidence_state: str
+    coding_phase: str
+    changed_command_intervals: int
+    changed_command_gaps: int
     fresh_verification_state: str
     execution_after_check: bool
     last_verification_exit_code: int | None

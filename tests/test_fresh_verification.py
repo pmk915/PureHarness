@@ -14,7 +14,7 @@ from pureharness.session import Session
 from pureharness.observability import event_to_wire
 from pureharness.runtime import ExecutionBudget
 from pureharness.tool_executor import ToolExecutor
-from pureharness.tools import ToolRegistry
+from pureharness.tools import Tool, ToolRegistry
 from pureharness.workspace_discipline import WorkspaceDiscipline
 
 
@@ -60,6 +60,22 @@ def check(key, purpose="verification"):
 EDIT = ToolCall("write_file", {"path": "file", "content": "v1"}, "edit")
 FIRST = Message("assistant", "first")
 DONE = Message("assistant", "done")
+
+
+def test_untracked_plugin_write_requires_new_check_even_in_same_batch(tmp_path):
+    plugin = ToolCall("plugin", {}, "plugin")
+    agent = agent_for(tmp_path, [
+        [EDIT, check("before"), plugin], FIRST, [check("after")], DONE,
+    ], [0, 0], verification_context=True)
+    agent.tools.register(Tool(
+        "plugin", "write", {}, lambda: (tmp_path / "file").write_text("v2"),
+        side_effects=True,
+    ))
+    assert agent.run("test") == "done"
+    assert (tmp_path / "file").read_text() == "v2"
+    assert "status=unknown" in str(agent.model.requests[1][0])
+    assert agent.coding_evidence_snapshot.fresh_verification_state.value == "exit_zero"
+    assert agent.coding_evidence_snapshot.workspace_mutations == 1
 
 
 def events(agent, kind):

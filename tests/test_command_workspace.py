@@ -1,12 +1,14 @@
 import json
 import os
 import sys
+from dataclasses import replace
 
 import pytest
 
 import pureharness.command_workspace as tracking
 from pureharness.agent import Agent
 from pureharness.cli import main
+from pureharness.coding_evidence import CompletionEvidenceState
 from pureharness.coding_tools import create_coding_tools
 from pureharness.command_workspace import CommandWorkspaceTracker
 from pureharness.execution import CommandResult, ExecutionError, ExecutionTimeoutError
@@ -217,14 +219,25 @@ def test_real_timeout_retains_written_file_and_original_tool_error(tmp_path):
 
 def test_tracking_preserves_model_input_and_usage(tmp_path):
     def run(tracker):
+        root = tmp_path / ("tracked" if tracker is not None else "plain")
+        root.mkdir()
         model = Script([command(purpose="verification")], DONE)
-        agent = agent_for(tmp_path, model, tracker, Backend(CommandResult(0, "ok", "")))
+        agent = agent_for(root, model, tracker, Backend(CommandResult(0, "ok", "")))
         agent.run("task")
-        return (model.requests, agent.session.items, agent.execution_usage,
-                agent.coding_evidence_snapshot, agent.workspace_snapshot)
+        return agent
 
     tracked = run(CommandWorkspaceTracker())
-    assert tracked == run(None)
+    plain = run(None)
+    assert tracked.model.requests == plain.model.requests
+    assert tracked.session.items == plain.session.items
+    assert tracked.execution_usage == plain.execution_usage
+    assert tracked.workspace_snapshot == plain.workspace_snapshot
+    # Backend creates a file during the marked check. Only tracking sees it.
+    assert plain.coding_evidence_snapshot.fresh_verification_state is CompletionEvidenceState.EXECUTION_ONLY
+    assert tracked.coding_evidence_snapshot == replace(
+        plain.coding_evidence_snapshot,
+        tracked_verification_state=CompletionEvidenceState.OUTCOME_UNKNOWN,
+    )
 
 
 def test_diagnostic_listener_failure_is_isolated(tmp_path):

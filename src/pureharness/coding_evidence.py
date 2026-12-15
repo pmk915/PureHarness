@@ -1,8 +1,9 @@
 import re
 from dataclasses import dataclass
 from enum import Enum
+from types import FunctionType
 
-from pureharness.tools import Tool
+from pureharness.tools import RiskLevel, Tool
 from pureharness.verification import (
     CommandEvidenceBuffer,
     CommandImpact,
@@ -11,6 +12,32 @@ from pureharness.verification import (
     VerificationOutcome,
 )
 from pureharness.workspace_discipline import WorkspaceMutation
+
+
+class CodingPhase(str, Enum):
+    """Most recent run-local coding evidence, independent of task success."""
+
+    EXPLORATION = "exploration"
+    STRUCTURED_EDIT = "structured_edit"
+    WORKSPACE_CHANGED = "workspace_changed"
+    POST_CHECK = "post_check"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class CodingPhaseSnapshot:
+    """Live observations kept separate from completion-policy inputs."""
+
+    phase: CodingPhase = CodingPhase.EXPLORATION
+    changed_command_intervals: int = 0
+    changed_command_gaps: int = 0
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.phase, CodingPhase):
+            raise ValueError("phase must be a CodingPhase")
+        for count in (self.changed_command_intervals, self.changed_command_gaps):
+            if type(count) is not int or count < 0:
+                raise ValueError("change counts must be non-negative integers")
 
 
 class CompletionEvidenceState(str, Enum):
@@ -157,6 +184,9 @@ class CodingEvidenceTracker:
     """Collect coding-specific facts without making completion decisions."""
 
     def __init__(self) -> None:
+        self._phase = CodingPhase.EXPLORATION
+        self._changed_command_intervals = 0
+        self._changed_command_gaps = 0
         self._workspace_mutations = 0
         self._command_executions = 0
         self._command_tool_errors = 0
@@ -178,7 +208,16 @@ class CodingEvidenceTracker:
         self._last_verification_call_id: str | None = None
         self._execution_after_check = False
         self._tracked_state: CompletionEvidenceState | None = None
-        self._command_pending = False
+        self._pending_impact = False
+        self._pending_check = False
+
+    @property
+    def phase_snapshot(self) -> CodingPhaseSnapshot:
+        return CodingPhaseSnapshot(
+            phase=CodingPhase.UNKNOWN if self._pending_impact else self._phase,
+            changed_command_intervals=self._changed_command_intervals,
+            changed_command_gaps=self._changed_command_gaps,
+        )
 
     @property
     def snapshot(self) -> CodingEvidenceSnapshot:
@@ -212,7 +251,7 @@ class CodingEvidenceTracker:
             last_verification_call_id=self._last_verification_call_id,
             execution_after_check=self._execution_after_check,
             tracked_verification_state=(
-                CompletionEvidenceState.OUTCOME_UNKNOWN if self._command_pending
+                CompletionEvidenceState.OUTCOME_UNKNOWN if self._pending_impact
                 else self._tracked_state
             ),
         )
@@ -229,13 +268,16 @@ class CodingEvidenceTracker:
         arguments = {} if arguments is None else arguments
         operation = _coding_operation(tool)
         if operation == "command":
-            self._command_pending = isinstance(tool.run_resource, CommandEvidenceBuffer)
+            self._pending_impact = isinstance(tool.run_resource, CommandEvidenceBuffer)
+            if not self._pending_impact:
+                self._phase = CodingPhase.UNKNOWN
             self._command_executions += 1
             self._record_execution(step)
-            if (
-                _native_command_purpose(tool, arguments)
-                is CommandPurpose.VERIFICATION
-            ):
+            # The synchronous executor has one in-flight command. Classify it
+            # once, before the callable can change its arguments or metadata.
+            purpose = _native_command_purpose(tool, arguments)
+            self._pending_check = purpose is CommandPurpose.VERIFICATION
+            if self._pending_check:
                 self._execution_after_check = False
                 self._verification_attempts += 1
                 self._last_verification_step = step
@@ -248,14 +290,26 @@ class CodingEvidenceTracker:
                 if self._workspace_mutations > 0:
                     self._verifications_since_last_mutation += 1
         elif operation == "process_start":
-            if self._tracked_state is CompletionEvidenceState.EXIT_ZERO:
-                self._tracked_state = CompletionEvidenceState.OUTCOME_UNKNOWN
+            self._record_opaque_effect()
             self._process_starts += 1
             self._record_execution(step)
         elif operation == "process_poll":
             self._process_polls += 1
         elif operation == "process_stop":
             self._process_stops += 1
+        elif tool.side_effects or tool.risk_level is not RiskLevel.READ:
+            # A started plugin may change files even if it later raises.
+            # A structured mutation, when reported, supersedes this uncertainty.
+            if self.snapshot.fresh_verification_state is CompletionEvidenceState.EXIT_ZERO:
+                self._record_opaque_effect()
+
+    def _record_opaque_effect(self) -> None:
+        """An opaque effect cannot preserve a previously verified workspace."""
+        self._phase = CodingPhase.UNKNOWN
+        if self._tracked_state is CompletionEvidenceState.EXIT_ZERO:
+            self._tracked_state = CompletionEvidenceState.OUTCOME_UNKNOWN
+        elif self._tracked_state is None and self._last_verification_step is not None:
+            self._execution_after_check = True
 
     def record_tool_result(
         self,
@@ -266,83 +320,90 @@ class CodingEvidenceTracker:
         is_error: bool,
         step: int | None = None,
     ) -> None:
+        """Close the started call. Result-time arguments cannot reclassify it."""
         if not isinstance(is_error, bool):
             raise ValueError("is_error must be bool")
         if step is not None:
             _validate_step(step)
-        arguments = {} if arguments is None else arguments
         operation = _coding_operation(tool)
-        if is_error and operation == "command":
-            self._command_tool_errors += 1
-        elif is_error and operation in {
-            "process_start",
-            "process_poll",
-            "process_stop",
-        }:
-            self._process_tool_errors += 1
-
         if operation != "command":
+            if is_error and operation in {"process_start", "process_poll", "process_stop"}:
+                self._process_tool_errors += 1
             return
-        self._command_pending = False
-        purpose = _native_command_purpose(tool, arguments)
+
+        if is_error:
+            self._command_tool_errors += 1
         tracker = tool.run_resource
-        if isinstance(tracker, CommandEvidenceBuffer):
-            self._record_command_impact(tracker.take_impact(), purpose, result, is_error)
-        if purpose is not CommandPurpose.VERIFICATION:
-            return
+        impact = tracker.take_impact() if isinstance(tracker, CommandEvidenceBuffer) else None
+        if impact is not None:
+            self._changed_command_intervals += int(impact.changed)
+            self._changed_command_gaps += int(impact.gap_changed)
+
+        if self._pending_check:
+            self._finish_check(impact, result, is_error)
+        else:
+            self._finish_general_command(impact, is_error)
+        self._pending_impact = self._pending_check = False
+
+    def _finish_check(
+        self, impact: CommandImpact | None, result: object, is_error: bool,
+    ) -> None:
+        # Preserve the raw outcome even when the command changed the files.
+        outcome = None
         if is_error:
             self._verification_tool_errors += 1
-            self._last_verification_outcome = (
-                VerificationOutcome.TOOL_ERROR
-            )
-            self._last_verification_exit_code = None
-            return
-        if not isinstance(result, CommandToolObservation):
-            return
-        if result.purpose is not CommandPurpose.VERIFICATION:
-            return
-        self._last_verification_exit_code = result.exit_code
-        if result.exit_code == 0:
-            self._verification_exit_zero += 1
-            self._last_verification_outcome = VerificationOutcome.EXIT_ZERO
-        else:
-            self._verification_exit_nonzero += 1
-            self._last_verification_outcome = (
-                VerificationOutcome.EXIT_NONZERO
-            )
-
-    def _record_command_impact(
-        self, impact: CommandImpact, purpose: CommandPurpose | None,
-        result: object, is_error: bool,
-    ) -> None:
-        state = CompletionEvidenceState
-        if purpose is CommandPurpose.VERIFICATION:
-            # A check can establish a new baseline after either kind of edit.
-            if not self._workspace_mutations and self._tracked_state is None:
-                return
-            if is_error:
-                self._tracked_state = state.TOOL_ERROR
-            elif not isinstance(result, CommandToolObservation):
-                self._tracked_state = state.OUTCOME_UNKNOWN
-            elif result.exit_code:
-                self._tracked_state = state.EXIT_NONZERO
-            elif impact.changed or impact.incomplete:
-                self._tracked_state = state.OUTCOME_UNKNOWN
-            else:
-                self._tracked_state = state.EXIT_ZERO
-            return
-
-        if impact.changed or impact.gap_changed:
-            self._tracked_state = (
-                state.STALE if self._last_verification_step is not None else state.UNVERIFIED
-            )
-        elif self._tracked_state in (state.STALE, state.UNVERIFIED, state.EXIT_NONZERO, state.TOOL_ERROR):
-            return
-        elif impact.incomplete or is_error or (
-            self._last_verification_step is not None and impact.gap_unknown
+            outcome = VerificationOutcome.TOOL_ERROR
+        elif (
+            isinstance(result, CommandToolObservation)
+            and result.purpose is CommandPurpose.VERIFICATION
         ):
+            self._last_verification_exit_code = result.exit_code
+            if result.exit_code == 0:
+                self._verification_exit_zero += 1
+                outcome = VerificationOutcome.EXIT_ZERO
+            else:
+                self._verification_exit_nonzero += 1
+                outcome = VerificationOutcome.EXIT_NONZERO
+        self._last_verification_outcome = outcome
+
+        # A check covers changes before it started, never changes during it.
+        stable = impact is None or not (impact.changed or impact.incomplete)
+        checked = outcome in (VerificationOutcome.EXIT_ZERO, VerificationOutcome.EXIT_NONZERO)
+        self._phase = CodingPhase.POST_CHECK if checked and stable else CodingPhase.UNKNOWN
+        if impact is None:
+            return
+        prior_evidence = self._workspace_mutations > 0 or self._tracked_state is not None
+        if stable and not impact.gap_changed and not prior_evidence:
+            return  # Standalone check without an observed edit or uncertainty.
+
+        state = CompletionEvidenceState
+        if outcome is None or (outcome is VerificationOutcome.EXIT_ZERO and not stable):
             self._tracked_state = state.OUTCOME_UNKNOWN
-        # A clean interval preserves prior evidence. It never restores it.
+        else:
+            self._tracked_state = state(outcome.value)
+
+    def _finish_general_command(self, impact: CommandImpact | None, is_error: bool) -> None:
+        if impact is None:
+            self._phase = CodingPhase.UNKNOWN
+            return
+
+        changed = impact.changed or impact.gap_changed
+        uncertain = is_error or impact.incomplete
+        gap_unknown = self._command_executions > 1 and impact.gap_unknown
+        if uncertain or (gap_unknown and not impact.changed):
+            self._phase = CodingPhase.UNKNOWN
+        elif changed:
+            self._phase = CodingPhase.WORKSPACE_CHANGED
+
+        # A known change invalidates a check even with partial coverage.
+        # Uncertainty alone cannot erase a known change or a failed check.
+        state = CompletionEvidenceState
+        had_check = self._last_verification_step is not None
+        if changed:
+            self._tracked_state = state.STALE if had_check else state.UNVERIFIED
+        elif uncertain or (had_check and gap_unknown):
+            if self._tracked_state in (None, state.EXIT_ZERO):
+                self._tracked_state = state.OUTCOME_UNKNOWN
 
     def record_workspace_mutation(
         self,
@@ -354,6 +415,7 @@ class CodingEvidenceTracker:
             raise TypeError("mutation must be WorkspaceMutation")
         _validate_step(step)
         self._tracked_state = None
+        self._phase = CodingPhase.STRUCTURED_EDIT
         self._workspace_mutations += 1
         self._executions_since_last_mutation = 0
         self._verifications_since_last_mutation = 0
@@ -384,10 +446,11 @@ def _native_command_purpose(
 ) -> CommandPurpose | None:
     if _coding_operation(tool) != "command":
         return None
-    if (
-        tool.function.__annotations__.get("return")
-        is not CommandToolObservation
-    ):
+    result_type = tool.result_type
+    if result_type is None and isinstance(tool.function, FunctionType):
+        # Compatibility with older command definitions carrying a concrete annotation.
+        result_type = tool.function.__annotations__.get("return")
+    if result_type is not CommandToolObservation:
         return None
     properties = tool.parameters.get("properties")
     if not isinstance(properties, dict):

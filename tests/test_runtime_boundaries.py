@@ -356,3 +356,28 @@ def test_summary_leaves_room_for_work_and_reserved_answer(limit):
     assert len(summary.requests) == limit - 2
     assert agent.execution_usage.model_attempts == limit
     assert agent.last_run_record.model_invocations[0].selector_strategy == "FinalAnswer"
+
+
+def test_optional_summary_cannot_overflow_an_exact_fit_request():
+    from pureharness.semantic_summary import SummaryPolicy
+
+    def run(capacity, policy=None):
+        tools = ToolRegistry()
+        # Leave ample provider capacity for the separate summary input.
+        tools.register(Tool("act", "x" * 32000, {}, lambda: None))
+        agent = Agent(
+            Script(done()), tools=tools, session=Session(_summary_history()),
+            context_builder=TokenBudgetContextBuilder(ContextBudget(600)),
+            summary_policy=policy, context_limits=ContextLimits(capacity + 1, 1),
+        )
+        agent.run("new")
+        built = next(e.data for e in agent.events if e.type == "context_built")
+        return agent.model.requests[0], built
+
+    original, baseline = run(20000)
+    capacity = baseline["estimated_request_tokens"]
+    summary = Script(Message("assistant", "x" * 320))
+    request, event = run(capacity, SummaryPolicy(summary))
+    assert event["estimated_request_tokens"] == capacity
+    assert event["summary_tokens"] == 0
+    assert request == original

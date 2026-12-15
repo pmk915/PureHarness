@@ -179,6 +179,24 @@ pinned Skill system messages and the derived system state view before the
 trajectory. An accepted assistant `Message` completes the run; one or more
 `ToolCall` objects are executed before the next model step.
 
+#### Request preparation boundary (M36.5)
+
+`request_context.prepare_context()` assembles an ephemeral `PreparedContext`
+from the history snapshot, TaskState, Skills and any scheduled recheck.
+`RunContext` delegates history selection to the configured context builder.
+Once the exposed tool schemas are known, the request can calculate how much
+history fits, account for an evicted full user request and admit optional
+messages. Recheck preflight uses the same capacity calculation.
+
+Agent retains control of tool selection, summary attempts, model dispatch,
+event emission and recovery decisions. During provider overflow it asks the
+prepared request for a smaller history view. An answer-only retry keeps the
+selected history and replaces guidance without generating a new summary.
+These request transformations leave Session and the previous request intact.
+The existing Agent constructor and public record formats remain unchanged.
+
+#### Run limits and failure handling
+
 Tool exceptions are converted into error `ToolResult` observations. A context
 compilation error, an unrecovered model request error, or exhaustion of the step
 limit fails the run with a recorded end reason. The session remains across calls
@@ -221,6 +239,12 @@ outcomes, not proof of task correctness. General commands and background
 process tools have no verification semantics, and no argv, command-name,
 output, or task-text heuristic is used.
 
+The built-in command declares `Tool.result_type=CommandToolObservation`.
+This runtime-only field stays with the tool when its callable is wrapped.
+Older Python functions with the concrete return annotation remain supported.
+A matching declaration and purpose schema identify the attempt. The returned
+observation must also carry the requested purpose to establish a check outcome.
+
 The tracker observes sequential calls in the existing execution path. A
 successful mutation resets its post-mutation execution count immediately, so a
 later command in the same tool-call batch counts as subsequent execution.
@@ -228,6 +252,21 @@ Exposure, batch budget, schema, workspace-precondition, policy, and approval
 rejections do not reach `tool_started` and do not count as execution. Process
 start, poll, and stop have distinct counters; only start is an execution action
 for ordering purposes. No command text is classified by intent.
+
+#### Shared command transitions (M36.2)
+
+The synchronous tracker classifies verification at tool start. It keeps that
+decision through the call, even if the arguments change. At completion it
+consumes the workspace observation once and updates both the coding phase
+and verification freshness from the same facts. A result cannot promote a
+general command to a verification attempt.
+
+The views answer different questions. A completed nonzero check can leave
+the phase at `post_check` while reporting failure. A zero exit during a
+workspace change remains a recorded zero, but the phase and freshness are
+unknown. For general commands, a known change invalidates a previous check
+even when incomplete coverage leaves the phase unknown. No phase or
+freshness decision is written back into Session or RunRecord.
 
 #### Completion evidence state (M30.3.1)
 
@@ -276,6 +315,11 @@ It does not infer intent from the prompt, commands or stdout.
   existing failure reason. Reconsideration is bounded to one per run.
 - After a marked zero exit, optional guidance suggests reporting the outcome
   if the check covers the request. Further work remains available.
+- When a plugin with declared side effects or a non-read risk level starts
+  after a fresh zero, the previous assurance becomes unknown, even if the
+  tool fails. A reported structured edit then takes precedence. An opaque
+  operation alone adds no edit to the workspace counters. Read-only tools
+  and rejected calls preserve the evidence.
 - With only one logical step or one physical attempt left at the start of a
   request, or no tool calls left, `FinalAnswerSelector` exposes no tools.
   This includes a run configured with one step. A candidate is retained when
@@ -427,6 +471,27 @@ legitimate unchanged polling or repeated reads can still produce a warning.
 Future diagnosis may combine this evidence with other facts when considering
 `PLANNING_FAILURE` or `RECOVERY_FAILURE`; M22's current rules remain unchanged.
 
+#### Shared advisory lifecycle (M36.4)
+
+When enabled, `RunAdvisory` starts a fresh tracker for each run. It observes
+completed call/result pairs directly from the execution loop. It reads tool
+metadata for short-window comparisons and keeps fingerprints and evidence
+counters between steps. It does not need to inspect a RunRecord or replay
+Session history. `StagnationAdvisoryPolicy` governs eligibility, rearming
+and the shared limit of two deliveries per run.
+
+| Mode | Observation window | Follow-up rule |
+|---|---|---|
+| Stagnation | Configurable, 16 steps by default, with prefix comparisons | Requires a structured edit or a marked verification attempt |
+| Budget | Two repeated read-only steps after a baseline | Same progress requirement, with a fresh baseline after errors or possible effects |
+| Recovery | Same read-only window as budget mode | Waits for a new window after the cooldown and suppresses suggestions after a successful check in the post-check phase |
+
+Agent controls context admission, model dispatch and event emission. A budget
+hint snapshots the allowance before a possible summary. Recovery checks the
+remaining allowance after summarization. Only the first admitted dispatch
+counts as delivery. On exit the tracker and pending suggestion are released,
+while the delivery count remains available until the next run.
+
 M24.3B introduced the long-window mode of `StagnationAdvisoryPolicy`, enabled by
 `Agent(stagnation_advisory=True)` or the one-shot CLI's `--stagnation-advisory`.
 The incremental factual tracker shares the offline evaluator's exact rules;
@@ -439,14 +504,14 @@ cannot re-arm it. Only a structured mutation or marked verification-attempt
 count increase after delivery can re-arm; at most two advisories are delivered
 per run. Every new run resets state, regardless of the Session's old history.
 
-Guidance is pinned ephemeral context, ordered after completion-recheck guidance
-and before compiled history. It survives physical retries and context recovery
+Guidance is optional ephemeral context, ordered after completion-recheck guidance.
+Once admitted it survives ordinary physical retries and context recovery
 of that same logical request and is consumed after a valid model response;
 failure/interrupt cleanup discards pending guidance. It is never appended to
 Session or persisted, and changes neither tool selection nor completion
 policy. Its estimated tokens are accounted separately from the unchanged
 history budget and included in explicit ContextLimits/recovery request totals.
-If it cannot fit alongside valid atomic history, optional guidance is omitted
+If it cannot fit alongside selected history and higher-priority evidence, guidance is omitted
 without counting delivery or introducing a new failure. Step/model budget
 exhaustion similarly cannot produce a false delivery event.
 
@@ -753,7 +818,10 @@ scan is required to compute the comparison.
   background starts cannot confirm an earlier zero. A subsequent clean
   general command cannot repair lost evidence. A new marked check may
   establish a fresh zero only with complete, unchanged observations.
-  A marked check alone with no prior edit or uncertainty retains the
+  A first check that changes files or has an incomplete scan cannot
+  certify the resulting workspace, even without an earlier structured edit.
+  A complete, unchanged check can verify a change observed before it began.
+  With no observed change or uncertainty, a standalone check retains the
   execution-only behavior. The existing one-recheck cap and answer
   reservation still apply.
 
@@ -794,6 +862,75 @@ context limits it uses only spare input capacity after history selection,
 tool selection and other guidance. Without those limits it adds to total
 input outside the history budget. Reserved retries rebuild it once.
 Session and RunRecord never receive the generated message.
+
+### Coding phase at budget advisory delivery (M35.2)
+
+`CodingEvidenceTracker` maintains a run-local `CodingPhase` in tool execution
+order. Read the immutable `agent.coding_phase_snapshot` separately from the
+completion policy input. It describes the most recent observation and cannot establish
+intent, progress toward the user's goal, test coverage or task success.
+
+| Phase | Evidence |
+|---|---|
+| `exploration` | Initial state, including ordinary reads and unsuccessful reads before any observed edit or execution |
+| `structured_edit` | Workspace discipline confirmed a structured write or patch |
+| `workspace_changed` | A tracked general command exposed a change during its interval or in a complete preceding gap |
+| `post_check` | A marked command returned a typed result, including a nonzero exit. When tracking is enabled its own interval must be complete and unchanged |
+| `unknown` | A command is pending, failed, has incomplete observations or changed files during verification. Untracked general commands and process starts also enter this state |
+
+An unchanged general command preserves the previous phase when its coverage
+is complete. The first command has no prior gap to compare. Later uncertain
+gaps yield `unknown` unless there is newer evidence such as a complete
+changed command interval or a completed check. A later clean general
+command cannot restore lost evidence. A new structured edit or completed
+check establishes its own phase. Use `fresh_verification_state` and exit
+status separately when assessing checks.
+
+The two change counters count observed intervals, including partial ones
+with known differences. A gap may contain a structured edit already counted
+by workspace discipline. The counters cannot be added to derive a count
+of distinct edits. Scans cannot identify the writer. An interrupted call
+without a closed result leaves the phase unknown and its counts remain
+available only on the separate workspace event when present.
+
+At budget advisory delivery the Agent copies the phase into the live event.
+The phase does not change prompt text, advisory eligibility, rearming,
+completion or execution. It needs no new scan and is never persisted in
+Session or RunRecord. See the [fixed controls](../benchmarks/v2/exploration.md#m352-coding-phases).
+
+### Phase-specific recovery advisory (M35.3)
+
+One-shot `--recovery-advisory`, `Agent(recovery_advisory=True)` and
+`BenchmarkRunner(recovery_advisory=True)` enable a third advisory mode.
+It is off by default and mutually exclusive with the budget and long-window
+modes. The existing two-step read-only detector supplies the signal. The
+policy uses the current coding phase and the latest marked exit code.
+Reads after an error or possible effect must establish a new baseline.
+
+- Exploration guidance asks what evidence is missing and permits finishing
+  a read-only task. A structured edit suggests a focused check.
+- Observed changes call for reviewing the current workspace before another
+  modification. Uncertain execution calls for safe confirmation or reporting
+  the uncertainty. Workspace tracking remains an independent opt-in.
+- Repeated reads after a marked zero in the post-check phase receive no
+  advisory. After a nonzero check the suggestion focuses on the failure.
+  The zero suppression lasts until the phase changes. This can also conceal
+  a genuine loop after a weak check.
+
+The first eligible window queues a suggestion for the next logical step.
+After delivery at step N, the earliest eligible repeat window is N+2 and
+N+3, for delivery at N+4. This mode allows one follow-up even without an
+edit or check. It asks the model to report a concrete blocker if needed.
+Both messages together count toward a two-delivery cap per run. An ordinary
+retry keeps its original guidance without another delivery. A reserved
+answer retry removes guidance.
+
+The message uses only spare input after history, completion guidance and
+verification context. It is omitted when fewer than two steps or model
+attempts remain, when the tool budget is exhausted or when it does not fit.
+Without explicit context limits it adds input outside the history budget.
+The policy makes no tool calls, changes no permissions and cannot force an
+edit, a retry or termination. Session and RunRecord omit the suggestion.
 
 ### Model
 
@@ -1082,17 +1219,28 @@ calculations:
 
 ```text
 usable_input_tokens = context_window_tokens - reserved_output_tokens
-non_history_tokens = Skills + TaskState + completion recheck + stagnation advisory + exposed tool schemas
-known_request_tokens = compiled history + non_history_tokens
-available_history_tokens = usable_input_tokens - non_history_tokens
+pinned_tokens = Skills + TaskState (including any separate request) + scheduled completion recheck
+history_capacity = usable_input_tokens - pinned_tokens - exposed tool schemas
+optional_tokens = accepted completion guidance + verification context + advisory
+known_request_tokens = compiled history + pinned_tokens + exposed tool schemas + optional_tokens
+available_history_tokens = history_capacity - optional_tokens
 ```
 
-All components are estimates; absent or disabled components contribute zero.
+All components are estimates. Absent or disabled components contribute zero.
+
+M36.3 allocates optional messages only after history selection. An optional
+summary that exceeds the whole request limit falls back to the selected
+history. Its generation still counts against the model attempt budget.
+The Agent considers completion guidance first, then the latest verification,
+then one of the three advisory modes. Each message must fit in full. A
+skipped item costs zero and leaves capacity for later items. This allocation
+order preserves the existing message order in the model input. A hint alone
+cannot trigger context pressure or evict a selected history unit.
 
 If the normally compiled candidate fits, it is used unchanged. If its known
 request estimate exceeds usable input, the Agent asks the same configured
 `ContextBuilder` for a bounded compilation using
-`available_history_tokens`. That seam reruns the existing grouping, ToolResult
+`history_capacity`. That seam reruns the existing grouping, ToolResult
 projection, token estimation, trajectory compaction, and strategy selection,
 then applies the existing newest-contiguous atomic-unit budget selection. For a
 builder that already has a history budget, the tighter bound wins. The Agent
@@ -1103,7 +1251,7 @@ the accepted bounded view, not the discarded candidate. Raw Session items and
 TaskState derivation remain untouched. If non-history costs leave no positive
 history budget, or if the newest indivisible unit cannot fit, a
 `ContextBudgetExceeded` failure occurs at context preparation before any model
-call. Skills and pending completion guidance are pinned non-history context and
+call. Skills and a scheduled completion recheck are pinned non-history context and
 are never dropped to make room for history. Before scheduling the optional
 M21.3 recheck, the Agent repeats this calculation without emitting events or
 mutating Session and uses the same `compile_bounded()` semantics. If the new
@@ -1323,6 +1471,15 @@ BenchmarkRunner
          +-> JSONL
          `-> per-config summary
 ```
+
+M36.6 adds an optional keyword-only `listener` to
+`BenchmarkRunner.run_case(task, config, listener=...)`. It receives copies
+of the Agent's live events for that case. The runner passes no listener
+by default. The callback runs synchronously and should collect only the
+facts needed for the experiment. Ordinary listener exceptions are isolated
+by Agent. Results still use the independent verifier for task success.
+The callback's data stays outside Session, RunRecord and BenchmarkResult.
+See the [measurement boundaries](../benchmarks/v2/README.md#measurement-boundaries-m366).
 
 `BenchmarkTask` is inspectable static metadata: task ID, prompt, canonical
 fixture path, verification argv, and optional curated tool-name metadata.

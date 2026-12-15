@@ -1,0 +1,99 @@
+[
+  {
+    "scenario": "migration",
+    "advisories": [],
+    "final_phase": "post_check",
+    "edits": 6,
+    "changed_intervals": 0,
+    "changed_gaps": 0
+  },
+  {
+    "scenario": "four_bursts",
+    "advisories": [
+      {
+        "step": 3,
+        "phase": "exploration"
+      }
+    ],
+    "final_phase": "exploration",
+    "edits": 0,
+    "changed_intervals": 0,
+    "changed_gaps": 0
+  },
+  {
+    "scenario": "one_batch",
+    "advisories": [],
+    "final_phase": "exploration",
+    "edits": 0,
+    "changed_intervals": 0,
+    "changed_gaps": 0
+  },
+  {
+    "scenario": "alternate",
+    "advisories": [],
+    "final_phase": "exploration",
+    "edits": 0,
+    "changed_intervals": 0,
+    "changed_gaps": 0
+  },
+  {
+    "scenario": "delayed_edit",
+    "advisories": [
+      {
+        "step": 3,
+        "phase": "exploration"
+      }
+    ],
+    "final_phase": "post_check",
+    "edits": 6,
+    "changed_intervals": 0,
+    "changed_gaps": 0
+  },
+  {
+    "scenario": "post_check",
+    "advisories": [
+      {
+        "step": 23,
+        "phase": "post_check"
+      }
+    ],
+    "final_phase": "post_check",
+    "edits": 6,
+    "changed_intervals": 0,
+    "changed_gaps": 0
+  },
+  {
+    "scenario": "error_first",
+    "advisories": [
+      {
+        "step": 4,
+        "phase": "exploration"
+      }
+    ],
+    "final_phase": "exploration",
+    "edits": 0,
+    "changed_intervals": 0,
+    "changed_gaps": 0
+  },
+  {
+    "scenario": "last_chance",
+    "advisories": [],
+    "final_phase": "exploration",
+    "edits": 0,
+    "changed_intervals": 0,
+    "changed_gaps": 0
+  },
+  {
+    "scenario": "command_first",
+    "advisories": [
+      {
+        "step": 4,
+        "phase": "workspace_changed"
+      }
+    ],
+    "final_phase": "post_check",
+    "edits": 0,
+    "changed_intervals": 1,
+    "changed_gaps": 0
+  }
+]

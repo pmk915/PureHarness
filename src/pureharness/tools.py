@@ -35,6 +35,8 @@ class Tool:
     risk_level: RiskLevel = RiskLevel.READ
     side_effects: bool = False
     run_resource: ToolRunResource | None = None
+    # Optional runtime metadata, independent of the callable and model schema.
+    result_type: type | None = None
 
     def validate_arguments(self, arguments: dict[str, object]) -> None:
         properties = self.parameters.get("properties", {})

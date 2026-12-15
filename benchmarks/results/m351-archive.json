@@ -1,0 +1,832 @@
+{
+  "summary": {
+    "failed": {
+      "runs": 14,
+      "any_span": 14,
+      "prefix": {
+        "2": 8,
+        "3": 8,
+        "4": 8
+      },
+      "before_edit": {
+        "2": 14,
+        "3": 13,
+        "4": 13
+      }
+    },
+    "passed": {
+      "runs": 24,
+      "any_span": 3,
+      "prefix": {
+        "2": 0,
+        "3": 0,
+        "4": 0
+      },
+      "before_edit": {
+        "2": 0,
+        "3": 0,
+        "4": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "source": "m29-600",
+      "task": "long_horizon",
+      "arm": "A",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": null,
+      "first_boundary_kind": null,
+      "spans": 1,
+      "prefix": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      },
+      "before_edit": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      }
+    },
+    {
+      "source": "m29-600",
+      "task": "long_horizon",
+      "arm": "B",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": null,
+      "first_boundary_kind": null,
+      "spans": 1,
+      "prefix": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      },
+      "before_edit": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      }
+    },
+    {
+      "source": "m29-600",
+      "task": "long_horizon",
+      "arm": "C",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": null,
+      "first_boundary_kind": null,
+      "spans": 1,
+      "prefix": {
+        "2": 3,
+        "3": 4,
+        "4": 5
+      },
+      "before_edit": {
+        "2": 3,
+        "3": 4,
+        "4": 5
+      }
+    },
+    {
+      "source": "m29-600",
+      "task": "long_horizon",
+      "arm": "D",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": null,
+      "first_boundary_kind": null,
+      "spans": 1,
+      "prefix": {
+        "2": 3,
+        "3": 4,
+        "4": 5
+      },
+      "before_edit": {
+        "2": 3,
+        "3": 4,
+        "4": 5
+      }
+    },
+    {
+      "source": "m29-2400",
+      "task": "long_horizon",
+      "arm": "A",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 1,
+      "first_boundary": 1,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-2400",
+      "task": "long_horizon",
+      "arm": "B",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 1,
+      "first_boundary": 1,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-2400",
+      "task": "long_horizon",
+      "arm": "C",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-2400",
+      "task": "long_horizon",
+      "arm": "D",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-working-set",
+      "task": "long_horizon",
+      "arm": "B",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": null,
+      "first_boundary_kind": null,
+      "spans": 1,
+      "prefix": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      },
+      "before_edit": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      }
+    },
+    {
+      "source": "m29-working-set",
+      "task": "long_horizon",
+      "arm": "B",
+      "repetition": 2,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": 1,
+      "first_boundary_kind": "run_command",
+      "spans": 1,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": 6,
+        "3": 7,
+        "4": 8
+      }
+    },
+    {
+      "source": "m29-working-set",
+      "task": "long_horizon",
+      "arm": "W",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 1,
+      "first_boundary": 1,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-working-set",
+      "task": "long_horizon",
+      "arm": "W",
+      "repetition": 2,
+      "passed": true,
+      "first_edit": 1,
+      "first_boundary": 1,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-adaptive",
+      "task": "large_output",
+      "arm": "B",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 1,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      }
+    },
+    {
+      "source": "m29-adaptive",
+      "task": "large_output",
+      "arm": "S",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-adaptive",
+      "task": "large_output",
+      "arm": "W",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 3,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-adaptive",
+      "task": "long_horizon",
+      "arm": "B",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 1,
+      "first_boundary": 1,
+      "first_boundary_kind": "apply_patch",
+      "spans": 1,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-adaptive",
+      "task": "long_horizon",
+      "arm": "S",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 3,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-adaptive",
+      "task": "long_horizon",
+      "arm": "W",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 4,
+      "first_boundary": 1,
+      "first_boundary_kind": "run_command",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-adaptive",
+      "task": "multi_file",
+      "arm": "B",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 1,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-adaptive",
+      "task": "multi_file",
+      "arm": "S",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m29-adaptive",
+      "task": "multi_file",
+      "arm": "W",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m293-summary-followup",
+      "task": "large_output",
+      "arm": "S",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m293-summary-followup",
+      "task": "long_horizon",
+      "arm": "S",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m30-budget",
+      "task": "large_output",
+      "arm": "B",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 1,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      }
+    },
+    {
+      "source": "m30-budget",
+      "task": "large_output",
+      "arm": "G",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 2,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": 4,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m30-budget",
+      "task": "long_horizon",
+      "arm": "B",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": null,
+      "first_boundary_kind": null,
+      "spans": 1,
+      "prefix": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      },
+      "before_edit": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      }
+    },
+    {
+      "source": "m30-budget",
+      "task": "long_horizon",
+      "arm": "G",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": 1,
+      "first_boundary_kind": "run_command",
+      "spans": 1,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": 5,
+        "3": 6,
+        "4": 7
+      }
+    },
+    {
+      "source": "m30-budget",
+      "task": "multi_file",
+      "arm": "B",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m30-budget",
+      "task": "multi_file",
+      "arm": "G",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": null,
+      "first_boundary_kind": null,
+      "spans": 1,
+      "prefix": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      },
+      "before_edit": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      }
+    },
+    {
+      "source": "m302-followup",
+      "task": "large_output",
+      "arm": "G",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 1,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      }
+    },
+    {
+      "source": "m302-followup",
+      "task": "long_horizon",
+      "arm": "G",
+      "repetition": 1,
+      "passed": false,
+      "first_edit": null,
+      "first_boundary": null,
+      "first_boundary_kind": null,
+      "spans": 1,
+      "prefix": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      },
+      "before_edit": {
+        "2": 4,
+        "3": 5,
+        "4": 6
+      }
+    },
+    {
+      "source": "m302-followup",
+      "task": "multi_file",
+      "arm": "G",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 1,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m30-completion",
+      "task": "large_output",
+      "arm": "F",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m30-completion",
+      "task": "large_output",
+      "arm": "W",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 4,
+      "first_boundary": 0,
+      "first_boundary_kind": "run_command",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m30-completion",
+      "task": "long_horizon",
+      "arm": "F",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 1,
+      "first_boundary": 1,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m30-completion",
+      "task": "long_horizon",
+      "arm": "W",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m30-completion",
+      "task": "multi_file",
+      "arm": "F",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    },
+    {
+      "source": "m30-completion",
+      "task": "multi_file",
+      "arm": "W",
+      "repetition": 1,
+      "passed": true,
+      "first_edit": 2,
+      "first_boundary": 2,
+      "first_boundary_kind": "apply_patch",
+      "spans": 0,
+      "prefix": {
+        "2": null,
+        "3": null,
+        "4": null
+      },
+      "before_edit": {
+        "2": null,
+        "3": null,
+        "4": null
+      }
+    }
+  ]
+}

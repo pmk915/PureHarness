@@ -176,8 +176,8 @@ def test_no_signal_and_disabled_runs_have_no_advisory(monkeypatch):
     assert not any(_guidance(c) for c in model.contexts)
 
     monkeypatch.setattr(
-        "pureharness.agent.StagnationTracker",
-        lambda: pytest.fail("disabled runs must not instantiate evaluator state"),
+        "pureharness.stagnation_advisory.StagnationTracker",
+        lambda *args: pytest.fail("disabled runs must not instantiate evaluator state"),
     )
     agent, model = _agent([*_calls(40), _message()], enabled=False)
     assert agent.run("task") == "done"
@@ -316,7 +316,7 @@ def test_delivered_advisory_is_counted_even_if_provider_terminally_fails():
         agent.run("task")
     assert agent.stagnation_advisories_emitted == 1
     assert len(_events(agent)) == 1
-    assert agent._stagnation_state.pending_signal is None
+    assert agent._advisory.state.pending_signal is None
     assert _guidance(model.contexts[-1])
 
 
@@ -349,7 +349,7 @@ class FixedEstimator:
         return 2
 
 
-def test_advisory_is_accounted_as_pinned_guidance_and_can_bound_history():
+def test_advisory_cannot_shrink_already_bounded_history():
     builder = TokenBudgetContextBuilder(
         ContextBudget(8000), token_estimator=FixedEstimator(),
         trajectory_compactor=IdentityTrajectoryCompactor(),
@@ -361,17 +361,17 @@ def test_advisory_is_accounted_as_pinned_guidance_and_can_bound_history():
     agent.context_limits = ContextLimits(usable + 1, 1)
     assert agent.run("task") == "done"
     delivered = next(e for e in agent.events if e.type == "context_built" and e.data["step"] == 17)
-    assert delivered.data["stagnation_advisory_present"]
-    assert delivered.data["estimated_stagnation_advisory_tokens"] == 5
-    assert delivered.data["estimated_request_tokens"] == sum([
-        delivered.data["estimated_history_tokens"],
-        delivered.data["estimated_task_state_tokens"], 5,
-        agent.last_run_record.model_invocations[17].estimated_tool_schema_tokens,
-    ])
-    assert delivered.data["estimated_request_tokens"] <= usable
+    baseline, plain = _agent(
+        [*_calls(18), _message()], enabled=False, context_builder=builder,
+        context_limits=agent.context_limits,
+    )
+    assert baseline.run("task") == "done"
     assert delivered.data["bounded_history_applied"] is True
-    assert all(i.estimated_history_tokens <= 8000 for i in agent.last_run_record.model_invocations)
-    assert _guidance(model.contexts[17])
+    assert not delivered.data["stagnation_advisory_present"]
+    assert delivered.data["estimated_stagnation_advisory_tokens"] == 0
+    assert delivered.data["estimated_request_tokens"] <= usable
+    assert model.contexts == plain.contexts
+    assert not _events(agent)
 
 
 @pytest.mark.parametrize("advisory_tokens", [100, 3])
@@ -441,15 +441,17 @@ def test_both_ephemeral_guidance_items_have_deterministic_order_and_survive_reco
         CompletionReason.EXECUTION_WITHOUT_STRUCTURED_MUTATION,
     )
     agent._pending_completion_recheck = completion
-    agent._stagnation_state = agent._stagnation_policy.after_tool_step(
-        StagnationAdvisoryState(), StagnationEvaluator().evaluate(_steps(17)),
-        CodingEvidenceSnapshot(),
-    )
+    agent._advisory.start_run()
+    for step in range(17):
+        agent._advisory.observe(
+            step, _call(step), [ToolResult("observe", "fixed", str(step))],
+            agent.tools.get, agent.coding_evidence_snapshot, agent.coding_phase_snapshot.phase,
+        )
     history = [Message("user", "old"), Message("assistant", "previous"),
                Message("user", "task")]
     original = deepcopy(history)
     prepared = agent._prepare_context(17, history, agent.task_state_reducer.reduce(history))
-    recovered = agent._recover_context(history, prepared, prepared.compiled.estimated_tokens // 2)
+    recovered = prepared.recover(agent._run_context, history, prepared.compiled.estimated_tokens // 2)
     for context in (prepared, recovered):
         items = context.model_items
         assert items.index(completion) < items.index(render_stagnation_advisory())

@@ -15,6 +15,7 @@ from pureharness.deepseek_model import DeepSeekModel
 from pureharness.execution import DockerExecutionBackend
 from pureharness.messages import Message
 from pureharness.runtime import ExecutionBudget
+from scripts.benchmark_metrics import pilot_totals
 from scripts.m28 import DockerVerifier, HISTORY, MODEL, Meter
 from scripts.m29 import diagnose
 from scripts.m31 import score
@@ -98,13 +99,8 @@ def report(rows):
         cases = [r for r in rows if r["arm"] == arm]
         metrics = {key: sum(r[key] for r in cases) for key in
                    ("passed", "checks", "repeated_checks", "rechecks", "view_estimate")}
-        for key in ("attempts", "input_tokens", "cached_input_tokens", "output_tokens"):
-            values = [r["usage"][key] for r in cases]
-            metrics[key] = None if None in values else sum(values)
-        tokens = (metrics["input_tokens"], metrics["output_tokens"])
-        metrics["total_tokens"] = None if None in tokens else sum(tokens)
+        metrics.update(pilot_totals(cases))
         metrics["completed"] = sum(r["end"] == "completed" for r in cases)
-        metrics["completed_but_failed"] = sum(r["end"] == "completed" and not r["passed"] for r in cases)
         metrics["runs_with_checks"] = sum(r["checks"] > 0 for r in cases)
         metrics["requests_with_view"] = sum(sum(r["statuses"].values()) for r in cases)
         totals[arm] = metrics

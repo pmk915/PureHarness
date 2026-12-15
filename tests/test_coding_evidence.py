@@ -8,6 +8,7 @@ from pureharness.agent import Agent
 from pureharness.coding_evidence import (
     CodingEvidenceSnapshot,
     CodingEvidenceTracker,
+    CodingPhaseSnapshot,
     CompletionEvidenceState,
 )
 from pureharness.coding_tools import (
@@ -1142,3 +1143,43 @@ def test_interrupted_reverification_does_not_reuse_earlier_success(tmp_path):
     assert agent.last_run_record.end_reason == "interrupted"
     assert agent.session.items[-1].call_id == "first"
     assert backend.calls == 2
+
+
+def test_untracked_execution_has_unknown_phase_without_changing_completion(tmp_path):
+    agent = _agent(tmp_path, [[_call("run_command", {"argv": ["probe"]}, "run")],
+                              Message("assistant", "done")],
+                   execution_backend=FakeExecutionBackend([CommandResult(0, "wrote file", "")]))
+    agent.run("task")
+    snapshot = agent.coding_phase_snapshot
+    assert snapshot.phase.value == "unknown"
+    assert agent.coding_evidence_snapshot.completion_evidence_state is CompletionEvidenceState.EXECUTION_ONLY
+    assert snapshot.changed_command_intervals == snapshot.changed_command_gaps == 0
+    tracker = CodingEvidenceTracker()
+    tracker.record_tool_started(_tool("start_process", "process"), step=0)
+    assert tracker.phase_snapshot.phase.value == "unknown"
+
+
+@pytest.mark.parametrize("bad", [
+    {"phase": "exploration"}, {"changed_command_intervals": -1}, {"changed_command_gaps": True},
+])
+def test_invalid_phase_evidence_is_rejected(bad):
+    with pytest.raises(ValueError):
+        CodingPhaseSnapshot(**bad)
+
+
+@pytest.mark.parametrize("marked", [False, True])
+def test_command_purpose_is_fixed_when_execution_starts(tmp_path, marked):
+    tracker = CodingEvidenceTracker()
+    tool = create_run_command_tool(tmp_path)
+    arguments = {"purpose": "verification" if marked else "general"}
+    tracker.record_workspace_mutation(_mutation(), step=0)
+    tracker.record_tool_started(tool, arguments, step=0)
+    arguments["purpose"] = "general" if marked else "verification"
+    tracker.record_tool_result(
+        tool, arguments, is_error=False,
+        result=CommandToolObservation(CommandPurpose.VERIFICATION, 0, "ok"),
+    )
+    evidence = tracker.snapshot
+    assert evidence.verification_attempts == evidence.verification_exit_zero == int(marked)
+    assert evidence.fresh_verification_state.value == ("exit_zero" if marked else "unverified")
+    assert tracker.phase_snapshot.phase.value == ("post_check" if marked else "unknown")

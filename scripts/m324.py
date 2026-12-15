@@ -12,6 +12,7 @@ from pureharness.completion import FreshVerificationPolicy
 from pureharness.deepseek_model import DeepSeekModel
 from pureharness.execution import DockerExecutionBackend
 from pureharness.runtime import ExecutionBudget
+from scripts.benchmark_metrics import CaseMetrics, usage_totals
 from scripts.m28 import DockerVerifier, HISTORY, MODEL, Meter
 from scripts.m29 import diagnose
 
@@ -19,13 +20,13 @@ TASKS = ("long_horizon", "multi_file", "large_output")
 
 
 def run_case(task, tracked, model, *, docker, cache_bytes=0):
-    observations = []
+    metrics = CaseMetrics()
     meter = Meter(model)
     runner = BenchmarkRunner(
         lambda task, config: meter,
         agent_backend_factory=DockerExecutionBackend if docker else None,
         verification_backend=DockerVerifier() if docker else None,
-        workspace_tracker_factory=(lambda: CommandWorkspaceTracker(observations.append, cache_bytes=cache_bytes))
+        workspace_tracker_factory=(lambda: CommandWorkspaceTracker(cache_bytes=cache_bytes))
         if tracked else None,
         completion_policy=FreshVerificationPolicy(),
         execution_budget=ExecutionBudget(max_model_attempts=8),
@@ -35,7 +36,7 @@ def run_case(task, tracked, model, *, docker, cache_bytes=0):
         "short" if task.task_id == "large_output" else "deterministic",
         "identity", True, "static", max_steps=8,
     )
-    facts = diagnose(runner.run_case(task, config))
+    facts = diagnose(runner.run_case(task, config, listener=metrics.observe))
     return dict(
         task=task.task_id, arm=config.config_id, passed=facts["task_success"],
         end=facts["end_reason"], usage=meter.totals(),
@@ -43,11 +44,8 @@ def run_case(task, tracked, model, *, docker, cache_bytes=0):
         marked_checks=sum(bool(e.get("verification")) for e in facts["timeline"]),
         repeated_actions=facts["repetition_evidence"]["repeated_actions"],
         commands=sum(e["tool"] == "run_command" for e in facts["timeline"]),
-        scans=len(observations),
-        changed=sum(bool(o.changes.created or o.changes.deleted or o.changes.modified)
-                    for o in observations),
-        incomplete=sum(bool(o.changes.unknown) for o in observations),
-        scan_ms=round(sum(o.scan_seconds for o in observations) * 1000, 3),
+        scans=metrics.scans, changed=metrics.changed_intervals, incomplete=metrics.incomplete_intervals,
+        scan_ms=round(metrics.scan_seconds * 1000, 3),
     )
 
 
@@ -78,10 +76,7 @@ def report(rows):
             if (row["model"], row["history_budget"]) != (MODEL, HISTORY):
                 raise ValueError("Incompatible experiment settings")
         passes = sum(r["passed"] for r in cases)
-        usage = {}
-        for key in ("attempts", "input_tokens", "cached_input_tokens", "output_tokens"):
-            values = [r["usage"][key] for r in cases]
-            usage[key] = None if None in values else sum(values)
+        usage = usage_totals(cases)
         tokens = (usage["input_tokens"], usage["output_tokens"])
         totals[arm] = dict(
             passes=passes, completed=sum(r["end"] == "completed" for r in cases),

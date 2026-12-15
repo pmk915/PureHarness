@@ -957,7 +957,7 @@ def test_console_script_is_registered():
     with open("pyproject.toml", "rb") as handle:
         project = tomllib.load(handle)["project"]
 
-    assert project["version"] == "0.2.0"
+    assert project["version"] == "0.3.0"
     assert project["readme"] == "README.md"
     assert project["optional-dependencies"]["dev"] == [
         "pytest>=8",

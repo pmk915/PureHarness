@@ -1,11 +1,35 @@
-# Unreleased
+# PureHarness 0.3.0 — Evidence-driven Runtime
 
+- `BenchmarkRunner.run_case` accepts an optional keyword-only `listener` for
+  case-local observations. Benchmark v2 shares workspace and advisory
+  measurements and usage aggregation across experiments.
+- Agent now delegates request assembly, history budgeting and recovery views
+  to an internal request module. Existing constructor arguments and defaults
+  remain available.
+- Stagnation, budget and recovery advisories share one run lifecycle for
+  observation, delivery and cleanup. The existing flags, windows, message
+  text and event fields are unchanged.
+- All advisory modes use only the capacity left after history, completion
+  guidance and verification context. Under tight limits this can suppress
+  a long-window stagnation hint that previously shortened history. Optional
+  summaries also respect the full estimated request limit.
+- Coding phase and verification freshness now share command transitions.
+  Verification intent is fixed at tool start so changed arguments cannot
+  create or erase a check at completion.
+- Fresh verification treats a mutating or incompletely observed first check
+  as uncertain and invalidates a fresh zero when an opaque effectful tool
+  starts. Wrapped built-in commands retain their verification contract.
+- A failed tool diagnostic no longer prevents Session from recording the
+  completed tool call and result.
 - One-shot runs can track bounded workspace changes around commands with
   `--track-workspace-changes`. Python callers can opt in to command-local
   fingerprint reuse. Both features are disabled by default.
 - `--verification-context` shows the latest marked check and its freshness
   when space permits. Live JSONL v1 adds workspace observations, the fresh
   verification state and optional verification-context cost.
+- `--recovery-advisory` offers up to two phase-specific suggestions after
+  repeated reads. It is disabled by default. Live coding snapshots report
+  the phase and observed changes during and between commands.
 - [Benchmark v2](benchmarks/v2/README.md) adds offline failure analysis,
   migration and workspace fixtures, visibility windows and paired pilots.
 

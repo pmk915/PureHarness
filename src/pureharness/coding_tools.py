@@ -904,6 +904,7 @@ def create_run_command_tool(
             "required": ["argv"],
         },
         function=run_command,
+        result_type=CommandToolObservation,
         run_resource=workspace_tracker,
         category="execution",
         risk_level=RiskLevel.EXECUTE,

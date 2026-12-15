@@ -14,6 +14,9 @@ scan costs, scripted command effects and paired Docker runs with a live model.
 The [route migration baseline](v2/route_migration.md) measures access to early
 constraints and later checks across 22–25 steps without a model API.
 
+The [recovery advisory pilot](v2/recovery_pilot.md) compares no guidance,
+budget reminders and phase-specific suggestions across two tasks.
+
 ## What is measured
 
 Each case is one task and one named configuration in a fresh copied workspace.

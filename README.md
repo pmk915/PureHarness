@@ -4,18 +4,20 @@ English | [简体中文](README.zh-CN.md)
 
 [![CI](https://github.com/pmk915/PureHarness/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pmk915/PureHarness/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](pyproject.toml)
-[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-167D67)](CHANGELOG.md)
+[![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-167D67)](https://github.com/pmk915/PureHarness/releases/tag/v0.3.0)
 [![MIT](https://img.shields.io/badge/license-MIT-555555)](LICENSE)
 
-**A small Python runtime for long-running agents that use tools.** Preserve
-raw history across turns, control what the model can see and do, and
-inspect why a run ended. Coding tasks are the primary test workload.
+**A lightweight Python runtime for long-horizon agents that use tools.**
+PureHarness keeps raw session history, builds a bounded view for each model
+request and records what tools actually did. Coding is the primary workload.
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Context engineering](#context-engineering) · [Benchmarks](#benchmark-results) · [Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [Verification example](#what-does-a-passing-check-prove) · [Architecture](#architecture) · [Context engineering](#context-engineering) · [Benchmarks](#benchmark-results) · [Release notes](docs/releases/v0.3.0.md)
 
-**In 0.2.0** you can keep recent file reads in a small context window,
-measure repeated work and reserve the last model attempt for a final answer.
-The new request policies are opt-in.
+**v0.3.0 · Evidence-driven runtime**
+
+A check passed. Then another command changed a file. Does the result still
+apply? Track changes around commands, show the model when a check went stale
+and use an independent verifier to judge the final workspace.
 
 <p><a href="docs/assets/cli-compact.png"><img src="docs/assets/cli-compact.png" alt="Offline CLI demo reading two files, applying a patch and verifying the result" width="800"></a></p>
 
@@ -56,34 +58,55 @@ still access the workspace directly. [Execution boundaries](docs/security.md)
 
 ```bash
 .venv/bin/pureharness run "Fix the failing test and verify the change" \
-  --workspace /path/to/workspace --record run.json
+  --workspace /path/to/workspace --record run.json \
+  --track-workspace-changes --fresh-verification --verification-context
 .venv/bin/pureharness inspect run.json --repetition
 ```
 
 Inspection runs offline. The repetition report includes counts and spans
 without raw arguments or result text.
 
+## What does a passing check prove?
+
+In the [route migration experiment](benchmarks/v2/route_migration.md), a
+script updates six services while preserving a rollback configuration.
+All three examples below reached a final answer and recorded a zero exit.
+Only the first workspace passed independent verification.
+
+| Scripted trajectory | Check at completion | External verdict |
+|---|---|---|
+| Migrate all six services correctly | Passed | Pass |
+| Point one service at the wrong live upstream | Passed, but the check missed the routing error | Fail |
+| Edit the rollback configuration after the check | Stale | Fail |
+
+Run `.venv/bin/python -m scripts.m341` from the repository root to reproduce
+all 24 cases, including a repeated-read control. Each uses a fresh workspace
+copy and a scripted model. These controls test runtime behavior without an API
+key. They cannot estimate a model's success rate.
+
 ## Architecture
 
-`Agent` advances one synchronous loop. Each model request sees a derived
-view of the session and a selected set of tool definitions.
+`Agent` drives a synchronous loop. The selector controls what the model sees.
+The executor applies policy and approval rules before each tool runs.
 
 ```mermaid
 flowchart TD
-    S["Session · raw history"] --> C["Context + TaskState"]
-    C --> M["Model request"]
-    T["ToolSelector · visibility"] --> M
+    S["Session · raw history"] --> C["PreparedContext · history and task state"]
+    T["ToolSelector · visible tools"] --> M["Model request"]
+    C --> M
     M -->|tool calls| X["ToolExecutor · policy and approval"]
-    X -->|allowed| B["Tools and execution backend"]
-    B -->|raw call and result pairs| S
+    X -->|complete calls and results| S
+    X -->|edits, commands and checks| E["CodingEvidence · observed facts"]
+    E -.->|optional verification view| C
     M -->|candidate answer| F["CompletionPolicy"]
+    E --> F
     F -->|recheck| C
-    F -->|accept| R["Finish run · RunRecord"]
-    R --> E["Offline evaluation"]
-    O["Independent verifier"] --> E
+    F -->|accept| R["RunRecord · run outcome"]
+    R --> B["Benchmark comparison"]
+    V["Independent verifier · final workspace"] --> B
 ```
 
-An accepted answer enters the session. Every run produces a `RunRecord`,
+`Session` retains the raw history. Each run produces a separate `RunRecord`,
 including failures and interruptions. Live events feed the CLI and JSONL
 renderers. [Runtime design](docs/architecture.md) · [Event formats](docs/observability.md)
 
@@ -111,13 +134,20 @@ The compiler keeps tool interactions intact. If a required unit cannot fit,
 the request fails explicitly. Summaries expire at the end of the run and
 never replace raw history.
 
+With request limits configured, PureHarness reserves space for required
+input, scheduled rechecks and tool definitions before selecting history.
+Remaining space goes to completion guidance, the latest verification and
+finally an advisory. No advisory can evict selected history.
+
 | One-shot option | What changes |
 |---|---|
 | `--working-set --history-token-budget 600` | Prioritize recent whole-file reads. After a command, retain only confirmed unchanged reads. The pilot used 600 estimated history tokens. |
 | `--summary-model MODEL` | Send eligible raw tool pairs to another model. Requires a history budget or context limits. Review sensitive data and extra costs first. |
 | `--state-after-history` | Move dynamic state after history for cache experiments. |
 | `--track-workspace-changes` | Report bounded workspace change counts around each `run_command`, locally or with Docker. Adds two scans per command. [Event fields](docs/observability.md#command-workspace-evidence) [Scan costs and coverage](benchmarks/v2/workspace_tracking.md) |
-| `--budget-advisory` | Show remaining budget after two unchanged repeated read-only steps. Mutually exclusive with `--stagnation-advisory`. |
+| `--stagnation-advisory` | Suggest reassessing the plan after unchanged repeats across a longer window, 16 steps by default. |
+| `--budget-advisory` | Show remaining budget after two unchanged repeated read-only steps. Choose only one advisory mode. |
+| `--recovery-advisory` | Offer up to two suggestions based on observed edits, checks and uncertainty after repeated reads. Mutually exclusive with budget and stagnation advisories. [Controls](benchmarks/v2/exploration.md#m353-recovery-advisory) |
 | `--verification-context` | Show the latest marked check, exit status and freshness when space permits. [Evidence and cost](benchmarks/v2/evidence_retention.md#m343-optional-verification-context) |
 | `--fresh-verification` | Request at most one recheck after an edit. Reserve the final step or attempt, including retries, for a tool-free answer. A one-step run exposes no tools. |
 
@@ -135,6 +165,10 @@ In a [four-run Docker pilot](benchmarks/v2/verification_pilot.md), both
 runs with verification context passed the external verifier, as did one
 baseline run. The failed baseline never reached a marked check. The sample
 is too small to attribute the difference to the new option.
+
+In a [three-arm recovery pilot](benchmarks/v2/recovery_pilot.md), all arms
+requested an edit on their second model turn after a matched sequence of
+reads. The recovery arm used two more requests. Guidance remains opt-in.
 
 In a [working set pilot](benchmarks/results/m29-adaptive.json),
 `deepseek-v4-flash` ran once per configuration on each of three fixtures
@@ -227,7 +261,7 @@ real provider calls; it is not an offline test.
 - Context selection preserves complete tool-call/result units; deterministic
   projection and compaction leave raw Session history intact.
 - Structured edits require prior observation of existing files and recheck
-  freshness before execution. Indirect command mutations are not inferred.
+  freshness before execution. Optional scans detect changes around commands.
 - Explicit `purpose="verification"` observations can trigger a bounded neutral
   completion recheck. PureHarness neither automatically runs tests nor decides
   whether the task is correct.
@@ -329,6 +363,8 @@ must not be conflated. These are pilots, not a leaderboard or causal study.
 
 ```text
 src/pureharness/       Runtime interfaces and concrete adapters
+  request_context.py   Request assembly and token budgeting
+  coding_evidence.py   Edit, command and verification evidence
   evaluation/         Offline metrics, diagnosis, reports, and evidence
 tests/                Deterministic regression tests
 docs/                 Architecture, security, and observability details

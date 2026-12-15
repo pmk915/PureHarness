@@ -309,6 +309,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     guidance = run_parser.add_mutually_exclusive_group()
     guidance.add_argument(
+        "--recovery-advisory", action="store_true",
+        help="Offer up to two phase-specific suggestions after repeated unchanged reads.",
+    )
+    guidance.add_argument(
         "--budget-advisory", action="store_true",
         help="Show remaining limits after two unchanged read-only steps.",
     )
@@ -858,6 +862,8 @@ def _run_once(
         context_arguments["verification_context"] = True
     if arguments.fresh_verification:
         context_arguments["fresh_verification"] = True
+    if arguments.recovery_advisory:
+        context_arguments["recovery_advisory"] = True
     if arguments.budget_advisory:
         context_arguments["budget_advisory"] = True
     if arguments.state_after_history:
@@ -1023,6 +1029,7 @@ def _create_agent(
     execution_budget: ExecutionBudget | None = None,
     stagnation_advisory: bool = False,
     budget_advisory: bool = False,
+    recovery_advisory: bool = False,
     fresh_verification: bool = False,
     verification_context: bool = False,
     docker_commands: bool = False,
@@ -1069,6 +1076,7 @@ def _create_agent(
         ),
         stagnation_advisory=stagnation_advisory,
         budget_advisory=budget_advisory,
+        recovery_advisory=recovery_advisory,
         summary_policy=summary_policy,
         state_after_history=state_after_history,
         verification_context=verification_context,

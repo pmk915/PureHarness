@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pureharness"
-version = "0.2.0"
-description = "A minimal, inspectable agent harness built from first principles."
+version = "0.3.0"
+description = "A lightweight Python runtime for long-horizon tool use, context engineering and evidence-based evaluation."
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "openai",

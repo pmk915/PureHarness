@@ -1,0 +1,263 @@
+[
+  {
+    "scenario": "migration",
+    "arm": "recovery",
+    "steps": 22,
+    "limit": 26,
+    "changed_commands": 0,
+    "incomplete_commands": 0,
+    "advisory_steps": [],
+    "advisory_tokens": 0,
+    "first_edit": 3,
+    "first_boundary": 3,
+    "first_boundary_kind": "apply_patch",
+    "spans": 0,
+    "prefix": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "before_edit": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "passed": true,
+    "check": "zero",
+    "repeats": 0,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "four_bursts",
+    "arm": "recovery",
+    "steps": 19,
+    "limit": 26,
+    "changed_commands": 0,
+    "incomplete_commands": 0,
+    "advisory_steps": [
+      3,
+      7
+    ],
+    "advisory_tokens": 192,
+    "first_edit": null,
+    "first_boundary": 17,
+    "first_boundary_kind": "error",
+    "spans": 4,
+    "prefix": {
+      "2": 3,
+      "3": 4,
+      "4": 17
+    },
+    "before_edit": {
+      "2": 3,
+      "3": 4,
+      "4": 17
+    },
+    "passed": false,
+    "check": "no_observed_edit",
+    "repeats": 13,
+    "tool_errors": 1
+  },
+  {
+    "scenario": "one_batch",
+    "arm": "recovery",
+    "steps": 2,
+    "limit": 26,
+    "changed_commands": 0,
+    "incomplete_commands": 0,
+    "advisory_steps": [],
+    "advisory_tokens": 0,
+    "first_edit": null,
+    "first_boundary": null,
+    "first_boundary_kind": null,
+    "spans": 0,
+    "prefix": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "before_edit": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "passed": false,
+    "check": "no_observed_edit",
+    "repeats": 0,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "alternate",
+    "arm": "recovery",
+    "steps": 8,
+    "limit": 26,
+    "changed_commands": 0,
+    "incomplete_commands": 0,
+    "advisory_steps": [],
+    "advisory_tokens": 0,
+    "first_edit": null,
+    "first_boundary": null,
+    "first_boundary_kind": null,
+    "spans": 0,
+    "prefix": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "before_edit": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "passed": false,
+    "check": "no_observed_edit",
+    "repeats": 3,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "delayed_edit",
+    "arm": "recovery",
+    "steps": 24,
+    "limit": 26,
+    "changed_commands": 0,
+    "incomplete_commands": 0,
+    "advisory_steps": [
+      3
+    ],
+    "advisory_tokens": 88,
+    "first_edit": 5,
+    "first_boundary": 5,
+    "first_boundary_kind": "apply_patch",
+    "spans": 1,
+    "prefix": {
+      "2": 3,
+      "3": null,
+      "4": null
+    },
+    "before_edit": {
+      "2": 3,
+      "3": null,
+      "4": null
+    },
+    "passed": true,
+    "check": "zero",
+    "repeats": 2,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "post_check",
+    "arm": "recovery",
+    "steps": 25,
+    "limit": 26,
+    "changed_commands": 0,
+    "incomplete_commands": 0,
+    "advisory_steps": [],
+    "advisory_tokens": 0,
+    "first_edit": 3,
+    "first_boundary": 3,
+    "first_boundary_kind": "apply_patch",
+    "spans": 1,
+    "prefix": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "before_edit": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "passed": true,
+    "check": "zero",
+    "repeats": 3,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "error_first",
+    "arm": "recovery",
+    "steps": 5,
+    "limit": 26,
+    "changed_commands": 0,
+    "incomplete_commands": 0,
+    "advisory_steps": [
+      4
+    ],
+    "advisory_tokens": 88,
+    "first_edit": null,
+    "first_boundary": 0,
+    "first_boundary_kind": "error",
+    "spans": 1,
+    "prefix": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "before_edit": {
+      "2": 4,
+      "3": null,
+      "4": null
+    },
+    "passed": false,
+    "check": "no_observed_edit",
+    "repeats": 2,
+    "tool_errors": 1
+  },
+  {
+    "scenario": "last_chance",
+    "arm": "recovery",
+    "steps": 4,
+    "limit": 4,
+    "changed_commands": 0,
+    "incomplete_commands": 0,
+    "advisory_steps": [],
+    "advisory_tokens": 0,
+    "first_edit": null,
+    "first_boundary": null,
+    "first_boundary_kind": null,
+    "spans": 1,
+    "prefix": {
+      "2": 3,
+      "3": null,
+      "4": null
+    },
+    "before_edit": {
+      "2": 3,
+      "3": null,
+      "4": null
+    },
+    "passed": false,
+    "check": "no_observed_edit",
+    "repeats": 2,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "command_first",
+    "arm": "recovery",
+    "steps": 6,
+    "limit": 26,
+    "changed_commands": 1,
+    "incomplete_commands": 0,
+    "advisory_steps": [
+      4
+    ],
+    "advisory_tokens": 81,
+    "first_edit": null,
+    "first_boundary": 0,
+    "first_boundary_kind": "run_command",
+    "spans": 1,
+    "prefix": {
+      "2": null,
+      "3": null,
+      "4": null
+    },
+    "before_edit": {
+      "2": 4,
+      "3": null,
+      "4": null
+    },
+    "passed": true,
+    "check": "no_observed_edit",
+    "repeats": 2,
+    "tool_errors": 0
+  }
+]

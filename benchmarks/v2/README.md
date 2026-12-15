@@ -1,10 +1,41 @@
 # Benchmark v2
 
+- [M35.4 live comparison](recovery_pilot.md) separates spontaneous loops from a matched repeated-read starting point.
+- [M35.3 recovery advisory](exploration.md#m353-recovery-advisory) compares phase-specific suggestions and existing reminders on fixed trajectories.
+- [M35.2 coding phases](exploration.md#m352-coding-phases) distinguishes repeated exploration, observed changes and post-check reads at advisory delivery.
+- [M35.1 repeated exploration](exploration.md) compares candidate intervention points with existing budget reminders.
 - [M34.4 live pilot](verification_pilot.md) compares four Docker-backed runs with and without verification context.
 - [M34.3 verification context](evidence_retention.md#m343-optional-verification-context) adds freshness without displacing the migration plan.
 - [M34.2 evidence retention](evidence_retention.md) tracks raw results, task state and compacted history across 558 requests.
 - [M34.1 long-horizon context baseline](route_migration.md) compares three strategies across 22–25 steps.
 - [M32–M33 workspace tracking](workspace_tracking.md) covers change detection and scan costs.
+
+## Measurement boundaries (M36.6)
+
+Use a fresh [CaseMetrics](../../scripts/benchmark_metrics.py) for each
+task/configuration pair. The listener collects counts, scan time and step
+indices without retaining prompts, tool output or workspace paths.
+
+```python
+from scripts.benchmark_metrics import CaseMetrics
+
+metrics = CaseMetrics()
+result = runner.run_case(task, config, listener=metrics.observe)
+```
+
+| Question | Evidence |
+|---|---|
+| Did the task pass? | The independent verifier supplies `result.task_success`. An Agent can finish with an incorrect workspace. |
+| How many commands changed files? | Each observed interval with at least one creation, modification or deletion counts once. Partial coverage is counted separately and can overlap a change. |
+| When was a reminder delivered? | M35.1 and M35.3 use `runtime_advisory_emitted` and the matching `context_built` estimate. Retries share one logical delivery. |
+| What actually reached the model? | M34 visibility probes and live pilot meters inspect the model input. A retry can carry a hint again. Keep these measurements separate from delivery counts. |
+| How many tokens were used? | M32.4, M34.4 and M35.4 sum reported input and output. Cached input is included in input. Missing usage propagates as unknown for that field. |
+
+Run the regression checks from the repository root with
+`.venv/bin/python -m pytest -q tests/test_benchmark_metrics.py tests/test_benchmark.py tests/test_smoke.py tests/test_m3*.py`.
+These tests run fixed local fixtures and recompute saved reports without a
+paid provider. Archive equality checks cover the recorded cases only. They
+cannot establish that an advisory improves task success.
 
 ## M31 failure analysis
 

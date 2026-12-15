@@ -151,6 +151,7 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("verification_exit_code", "verification_exit_code"),
     ),
     "runtime_advisory_emitted": (
+        ("coding_phase", "coding_phase"),
         ("kind", "kind"),
         ("advisory_index", "advisory_index"),
         ("remaining_steps", "remaining_steps"),
@@ -194,6 +195,9 @@ _EVENT_PAYLOAD_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("terminal", "terminal"),
     ),
     "coding_evidence_snapshot": (
+        ("coding_phase", "coding_phase"),
+        ("changed_command_intervals", "changed_command_intervals"),
+        ("changed_command_gaps", "changed_command_gaps"),
         ("completion_evidence_state", "completion_evidence_state"),
         ("execution_after_check", "execution_after_check"),
         ("fresh_verification_state", "fresh_verification_state"),

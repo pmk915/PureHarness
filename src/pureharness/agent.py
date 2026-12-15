@@ -1,6 +1,6 @@
 from collections.abc import Callable, Sequence
 from copy import deepcopy
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from time import perf_counter
 from uuid import uuid4
 
@@ -8,6 +8,7 @@ from pureharness.approval import ApprovalDecision, ApprovalRequest
 from pureharness.coding_evidence import (
     CodingEvidenceSnapshot,
     CodingEvidenceTracker,
+    CodingPhaseSnapshot,
 )
 from pureharness.completion import (
     AnswerReservationPolicy,
@@ -19,7 +20,6 @@ from pureharness.completion import (
     render_verification_context,
 )
 from pureharness.context import (
-    CompiledContext,
     ContextBudgetExceeded,
     ContextBuilder,
     RunContext,
@@ -27,12 +27,7 @@ from pureharness.context import (
     ContextLimits,
 )
 from pureharness.events import AgentEvent, ToolEventBuffer, safe_arguments_preview
-from pureharness.stagnation import (
-    StagnationEvaluator,
-    StagnationObservation,
-    StagnationStep,
-    StagnationTracker,
-)
+from pureharness.stagnation import StagnationEvaluator
 from pureharness.messages import AgentItem, Message, ToolCall, ToolResult
 from pureharness.model import (
     ContextWindowExceededError,
@@ -42,6 +37,7 @@ from pureharness.model import (
     validate_model_output,
 )
 from pureharness.progress import ProgressSnapshot, ProgressTracker
+from pureharness.request_context import PreparedContext, prepare_context
 from pureharness.run_record import (
     ModelInvocationRecord,
     RunRecord,
@@ -60,20 +56,13 @@ from pureharness.runtime import (
 )
 from pureharness.semantic_summary import RunSummary, SummaryPolicy
 from pureharness.session import Session
-from pureharness.stagnation_advisory import (
-    AdvisoryBudget,
-    StagnationAdvisoryPolicy,
-    StagnationAdvisoryState,
-    render_stagnation_advisory,
-)
-from pureharness.skills import Skill, normalize_skills, render_skill
+from pureharness.stagnation_advisory import RunAdvisory, advisory_kind
+from pureharness.skills import Skill, normalize_skills
 from pureharness.task_state import (
     TaskState,
     TaskStateReducer,
-    render_task_state,
 )
 from pureharness.tool_executor import ToolExecutor, ToolPreconditionError
-from pureharness.tool_history import ToolInteraction
 from pureharness.tool_policy import PolicyDecision
 from pureharness.tool_selection import (
     AllToolsSelector,
@@ -84,7 +73,7 @@ from pureharness.tool_selection import (
     ToolSelector,
     prepare_tool_selection,
 )
-from pureharness.tools import RiskLevel, Tool, ToolRegistry
+from pureharness.tools import Tool, ToolRegistry
 from pureharness.trace import ApprovalTrace, RunTrace, StepTrace
 from pureharness.verification import CommandToolObservation
 from pureharness.workspace_discipline import (
@@ -92,49 +81,6 @@ from pureharness.workspace_discipline import (
     ConfirmedReads,
     WorkspaceSnapshot,
 )
-
-
-@dataclass(frozen=True)
-class _PreparedContext:
-    task_state: TaskState
-    compiled: CompiledContext
-    skill_items: tuple[Message, ...]
-    estimated_skill_tokens: int
-    state_view_tokens: int
-    request_tokens: int
-    task_state_item: Message | None
-    completion_recheck_item: Message | None
-    estimated_completion_recheck_tokens: int
-    stagnation_advisory_item: Message | None = None
-    estimated_stagnation_advisory_tokens: int = 0
-    state_after_history: bool = False
-    required_request: Message | None = None
-    advisory_budget: AdvisoryBudget | None = None
-    completion_guidance: Message | None = None
-    completion_guidance_tokens: int = 0
-    verification_item: Message | None = None
-    verification_context_tokens: int = 0
-
-    @property
-    def needs_request(self) -> bool:
-        return self.required_request is not None and self.required_request not in self.compiled.items
-
-    @property
-    def estimated_task_state_tokens(self) -> int:
-        return self.state_view_tokens + (self.request_tokens if self.needs_request else 0)
-
-    @property
-    def model_items(self) -> list[AgentItem]:
-        guidance = [item for item in (
-            self.task_state_item, self.completion_recheck_item,
-            self.stagnation_advisory_item, self.completion_guidance, self.verification_item,
-        ) if item is not None]
-        history = self.compiled.items
-        if self.required_request and self.needs_request:
-            history = [self.required_request, *history]
-        if self.state_after_history:
-            return [*self.skill_items, *history, *guidance]
-        return [*self.skill_items, *guidance, *history]
 
 
 class Agent:
@@ -165,82 +111,49 @@ class Agent:
         incremental_context: bool = True,
         budget_advisory: bool = False,
         verification_context: bool = False,
+        recovery_advisory: bool = False,
     ):
-        if not isinstance(verification_context, bool):
-            raise ValueError("verification_context must be bool")
-        self.verification_context = verification_context
-        if not isinstance(state_after_history, bool):
-            raise ValueError("state_after_history must be bool")
+        kind = advisory_kind(
+            stagnation=stagnation_advisory, budget=budget_advisory,
+            recovery=recovery_advisory, evaluator=stagnation_evaluator,
+        )
+        for name, flag in (
+            ("verification_context", verification_context),
+            ("state_after_history", state_after_history),
+            ("include_task_state", include_task_state),
+            ("incremental_context", incremental_context),
+        ):
+            if not isinstance(flag, bool):
+                raise ValueError(f"{name} must be bool")
         if summary_policy is not None and not isinstance(summary_policy, SummaryPolicy):
             raise ValueError("summary_policy must be SummaryPolicy or None")
-        if not isinstance(budget_advisory, bool):
-            raise ValueError("budget_advisory must be bool")
-        if budget_advisory and (stagnation_advisory or stagnation_evaluator is not None):
-            raise ValueError("budget_advisory uses its own two-step stagnation window")
-        if not isinstance(stagnation_advisory, bool):
-            raise ValueError("stagnation_advisory must be bool")
-        if not isinstance(include_task_state, bool):
-            raise ValueError("include_task_state must be bool")
-        if (
-            not isinstance(max_model_retries, int)
-            or isinstance(max_model_retries, bool)
-            or max_model_retries < 0
-        ):
-            raise ValueError("max_model_retries must be non-negative")
-        if (
-            not isinstance(max_context_recoveries, int)
-            or isinstance(max_context_recoveries, bool)
-            or max_context_recoveries not in {0, 1}
-        ):
-            raise ValueError(
-                "max_context_recoveries must be 0 or 1"
-            )
-        if context_limits is not None and not isinstance(
-            context_limits,
-            ContextLimits,
-        ):
+        if context_limits is not None and not isinstance(context_limits, ContextLimits):
             raise ValueError("context_limits must be ContextLimits or None")
-        if execution_budget is not None and not isinstance(
-            execution_budget,
-            ExecutionBudget,
-        ):
-            raise ValueError(
-                "execution_budget must be ExecutionBudget or None"
-            )
+        if execution_budget is not None and not isinstance(execution_budget, ExecutionBudget):
+            raise ValueError("execution_budget must be ExecutionBudget or None")
+        if (not isinstance(max_model_retries, int) or isinstance(max_model_retries, bool)
+                or max_model_retries < 0):
+            raise ValueError("max_model_retries must be non-negative")
+        if (not isinstance(max_context_recoveries, int) or isinstance(max_context_recoveries, bool)
+                or max_context_recoveries not in {0, 1}):
+            raise ValueError("max_context_recoveries must be 0 or 1")
         if completion_policy is not None:
-            max_rechecks = getattr(
-                completion_policy,
-                "max_rechecks",
-                None,
-            )
-            if (
-                not isinstance(max_rechecks, int)
-                or isinstance(max_rechecks, bool)
-                or max_rechecks < 0
-            ):
-                raise ValueError(
-                    "completion_policy.max_rechecks must be a "
-                    "non-negative integer"
-                )
+            max_rechecks = getattr(completion_policy, "max_rechecks", None)
+            if not isinstance(max_rechecks, int) or isinstance(max_rechecks, bool) or max_rechecks < 0:
+                raise ValueError("completion_policy.max_rechecks must be a non-negative integer")
 
+        if tool_executor is None:
+            tool_executor = ToolExecutor(tools if tools is not None else ToolRegistry())
+        elif tools is not None and tools is not tool_executor.registry:
+            raise ValueError("Agent tools and ToolExecutor registry must match.")
+        self.tools = tool_executor.registry
+        self.tool_executor = tool_executor
         self.model = model
         self.summary_policy = summary_policy
         self._summary: RunSummary | None = None
         self.state_after_history = state_after_history
-        if not isinstance(incremental_context, bool):
-            raise ValueError("incremental_context must be bool")
         self.incremental_context = incremental_context
-        if tool_executor is None:
-            self.tools = tools if tools is not None else ToolRegistry()
-            self.tool_executor = ToolExecutor(self.tools)
-        else:
-            if tools is not None and tools is not tool_executor.registry:
-                raise ValueError(
-                    "Agent tools and ToolExecutor registry must match."
-                )
-
-            self.tools = tool_executor.registry
-            self.tool_executor = tool_executor
+        self.verification_context = verification_context
         self.session = session if session is not None else Session()
         self.max_steps = max_steps
         self.trace = RunTrace()
@@ -283,16 +196,9 @@ class Agent:
         self._completion_rechecks_used = 0
         self._pending_completion_recheck: Message | None = None
         self.budget_advisory = budget_advisory
-        self.stagnation_advisory = stagnation_advisory or budget_advisory
-        self._stagnation_evaluator = (
-            StagnationEvaluator(window_size=2) if budget_advisory else stagnation_evaluator
-        )
-        self._stagnation_policy = (
-            StagnationAdvisoryPolicy() if self.stagnation_advisory else None
-        )
-        self._stagnation_state = StagnationAdvisoryState()
-        self._stagnation_tracker: StagnationTracker | None = None
-        self._stagnation_previous_evidence = CodingEvidenceSnapshot()
+        self.recovery_advisory = recovery_advisory
+        self.stagnation_advisory = kind is not None
+        self._advisory = RunAdvisory(kind, stagnation_evaluator) if kind else None
 
     @property
     def messages(self):
@@ -314,6 +220,10 @@ class Agent:
         return self._coding_evidence_tracker.snapshot
 
     @property
+    def coding_phase_snapshot(self) -> CodingPhaseSnapshot:
+        return self._coding_evidence_tracker.phase_snapshot
+
+    @property
     def active_skill_ids(self) -> tuple[str, ...]:
         return tuple(skill.identifier for skill in self._skills)
 
@@ -323,7 +233,7 @@ class Agent:
 
     @property
     def stagnation_advisories_emitted(self) -> int:
-        return self._stagnation_state.advisory_count
+        return self._advisory.state.advisory_count if self._advisory else 0
 
     @property
     def workspace_snapshot(self) -> WorkspaceSnapshot | None:
@@ -397,11 +307,8 @@ class Agent:
                 self._active_record_builder = None
                 self._active_session_size = None
                 self._pending_completion_recheck = None
-                self._stagnation_tracker = None
-                if self._stagnation_policy is not None:
-                    self._stagnation_state = self._stagnation_policy.clear_pending(
-                        self._stagnation_state,
-                    )
+                if self._advisory:
+                    self._advisory.finish_run()
 
     def _run(self, user_input: str) -> str:
         record_builder = self._start_run(user_input)
@@ -422,6 +329,7 @@ class Agent:
                 self._summary.checkpoint = None
             self._start_step(step, history)
 
+            stage = RuntimeStage.STATE_REDUCTION
             try:
                 reducer = self.task_state_reducer
                 if cursor and previous is not None and type(reducer) is TaskStateReducer:
@@ -429,61 +337,17 @@ class Agent:
                 else:
                     task_state = reducer.reduce(history)
                 previous = task_state
-            except Exception as exc:
-                self._record_runtime_failure(
-                    step=step,
-                    stage=RuntimeStage.STATE_REDUCTION,
-                    error=exc,
-                    builder=record_builder,
-                )
-                raise
 
-            try:
-                prepared = self._prepare_context(
-                    step,
-                    history,
-                    task_state,
-                    cursor,
-                )
-            except Exception as exc:
-                self._record_runtime_failure(
-                    step=step,
-                    stage=RuntimeStage.CONTEXT_PREPARATION,
-                    error=exc,
-                    builder=record_builder,
-                )
-                raise
-
-            try:
+                stage = RuntimeStage.CONTEXT_PREPARATION
+                prepared = self._prepare_context(step, history, task_state, cursor)
+                stage = RuntimeStage.TOOL_SELECTION
                 tool_selection = self._select_tools(step, task_state)
+                if self.context_limits is not None:
+                    stage = RuntimeStage.CONTEXT_PREPARATION
+                    prepared = self._apply_context_limits(step, history, prepared, tool_selection)
             except Exception as exc:
-                self._record_runtime_failure(
-                    step=step,
-                    stage=RuntimeStage.TOOL_SELECTION,
-                    error=exc,
-                    builder=record_builder,
-                )
+                self._record_runtime_failure(step=step, stage=stage, error=exc, builder=record_builder)
                 raise
-
-            if self.context_limits is not None:
-                try:
-                    prepared = self._fit_stagnation_advisory(
-                        history, prepared, tool_selection,
-                    )
-                    prepared = self._apply_context_limits(
-                        step,
-                        history,
-                        prepared,
-                        tool_selection,
-                    )
-                except Exception as exc:
-                    self._record_runtime_failure(
-                        step=step,
-                        stage=RuntimeStage.CONTEXT_PREPARATION,
-                        error=exc,
-                        builder=record_builder,
-                    )
-                    raise
 
             self._start_model_request(
                 step,
@@ -500,11 +364,8 @@ class Agent:
                 record_builder,
             )
             self._complete_model_request(step, output, record_builder)
-            if self._stagnation_state.delivered_at_step == step:
-                assert self._stagnation_policy is not None
-                self._stagnation_state = self._stagnation_policy.clear_pending(
-                    self._stagnation_state,
-                )
+            if self._advisory:
+                self._advisory.clear_pending()
             if completion_recheck_for_step:
                 self._pending_completion_recheck = None
 
@@ -524,7 +385,7 @@ class Agent:
                 )
 
             if isinstance(output, list):
-                self._execute_tool_calls(
+                results = self._execute_tool_calls(
                     step,
                     output,
                     frozenset(
@@ -532,7 +393,11 @@ class Agent:
                     ),
                     record_builder,
                 )
-                self._consider_stagnation_advisory(step, output)
+                if self._advisory and step + 1 < self.max_steps and not self._model_attempt_budget_exhausted():
+                    self._advisory.observe(
+                        step, output, results, self.tools.get,
+                        self.coding_evidence_snapshot, self.coding_phase_snapshot.phase,
+                    )
 
         self.trace.end_reason = "max_steps_exceeded"
         self._finalize_run_record(record_builder)
@@ -566,11 +431,8 @@ class Agent:
         self._coding_evidence_tracker = CodingEvidenceTracker()
         self._completion_rechecks_used = 0
         self._pending_completion_recheck = None
-        self._stagnation_state = StagnationAdvisoryState()
-        self._stagnation_tracker = (
-            StagnationTracker(self._stagnation_evaluator) if self.stagnation_advisory else None
-        )
-        self._stagnation_previous_evidence = CodingEvidenceSnapshot()
+        if self._advisory:
+            self._advisory.start_run()
         self._active_session_size = len(self.session.items)
         builder = RunRecordBuilder(
             run_id=self._run_id_factory(),
@@ -605,76 +467,13 @@ class Agent:
         history: list[AgentItem],
         task_state: TaskState,
         cursor: int = 0,
-    ) -> _PreparedContext:
-        skill_items = tuple(render_skill(skill) for skill in self._skills)
-        estimated_skill_tokens = (
-            self.context_builder.estimate_tokens(skill_items)
-            if skill_items
-            else 0
-        )
-        required_request = None
-        if self.include_task_state:
-            view = task_state
-            request = next((m for m in reversed(history)
-                            if isinstance(m, Message) and m.role == "user"), None)
-            if request and task_state.current_request != request.content:
-                # Reserve the unabridged request in its original role, even if
-                # pressure or a provider recovery later drops the history copy.
-                required_request = request
-                view = replace(task_state, current_request="See the full user message.")
-            task_state_item = render_task_state(view)
-            estimated_task_state_tokens = self.context_builder.estimate_tokens([task_state_item])
-        else:
-            task_state_item = None
-            estimated_task_state_tokens = 0
-
-        completion_recheck_item = self._pending_completion_recheck
-        estimated_completion_recheck_tokens = (
-            self.context_builder.estimate_tokens(
-                [completion_recheck_item]
-            )
-            if completion_recheck_item is not None
-            else 0
-        )
-
-        advisory_budget = None
-        stagnation_advisory_item = None
-        if self._stagnation_state.pending_signal is not None and not self._final_answer_reserved(step):
-            if self.budget_advisory:
-                advisory_budget = AdvisoryBudget.at_step(
-                    self.max_steps - step, self.execution_budget, self.execution_usage,
-                )
-                stagnation_advisory_item = advisory_budget.render()
-            else:
-                stagnation_advisory_item = render_stagnation_advisory()
-        estimated_stagnation_advisory_tokens = (
-            self.context_builder.estimate_tokens([stagnation_advisory_item])
-            if stagnation_advisory_item is not None
-            else 0
-        )
-
-        compiled = self._run_context.compile(history, cursor)
-        prepared = _PreparedContext(
-            task_state=task_state,
-            compiled=compiled,
-            skill_items=skill_items,
-            state_after_history=self.state_after_history,
-            required_request=required_request,
-            request_tokens=(
-                self.context_builder.estimate_tokens([required_request]) if required_request else 0
-            ),
-            estimated_skill_tokens=estimated_skill_tokens,
-            state_view_tokens=estimated_task_state_tokens,
-            task_state_item=task_state_item,
-            completion_recheck_item=completion_recheck_item,
-            estimated_completion_recheck_tokens=(
-                estimated_completion_recheck_tokens
-            ),
-            advisory_budget=advisory_budget,
-            stagnation_advisory_item=stagnation_advisory_item,
-            estimated_stagnation_advisory_tokens=(
-                estimated_stagnation_advisory_tokens
-            ),
+    ) -> PreparedContext:
+        if self._advisory:
+            self._advisory.begin_step(self.max_steps - step, self._request_budget)
+        prepared = prepare_context(
+            self._run_context, history, task_state, cursor=cursor, skills=self._skills,
+            include_task_state=self.include_task_state, state_after_history=self.state_after_history,
+            recheck=self._pending_completion_recheck,
         )
         if self.context_limits is None:
             prepared = self._augment_history(prepared, history)
@@ -693,91 +492,61 @@ class Agent:
         return self._request_budget.answer_only(self.max_steps - step)
 
     def _add_optional_context(
-        self, step: int, prepared: _PreparedContext, spare_tokens: int | None = None,
-    ) -> _PreparedContext:
-        prepared = self._add_completion_guidance(step, prepared, spare_tokens)
-        if not self.verification_context:
-            return prepared
-        item = render_verification_context(self.coding_evidence_snapshot)
-        if item is None:
-            return prepared
-        cost = self.context_builder.estimate_tokens([item])
-        if spare_tokens is not None and cost + prepared.completion_guidance_tokens > spare_tokens:
-            return prepared
-        return replace(prepared, verification_item=item, verification_context_tokens=cost)
-
-    def _add_completion_guidance(
-        self, step: int, prepared: _PreparedContext, spare_tokens: int | None = None,
-    ) -> _PreparedContext:
+        self, step: int, prepared: PreparedContext, spare_tokens: int | None = None,
+    ) -> PreparedContext:
         policy = self.completion_policy
-        if (
-            not isinstance(policy, AnswerReservationPolicy)
-            or prepared.completion_recheck_item is not None
-        ):
-            return prepared
-        item = policy.guidance(self.coding_evidence_snapshot, final_answer=self._final_answer_reserved(step))
-        if item is None:
-            return prepared
-        cost = self.context_builder.estimate_tokens([item])
-        if spare_tokens is not None and cost > spare_tokens:
-            return prepared
-        return replace(prepared, completion_guidance=item, completion_guidance_tokens=cost)
+        guidance = None
+        if isinstance(policy, AnswerReservationPolicy) and prepared.completion_recheck_item is None:
+            guidance = policy.guidance(
+                self.coding_evidence_snapshot, final_answer=self._final_answer_reserved(step),
+            )
+        verification = (
+            render_verification_context(self.coding_evidence_snapshot) if self.verification_context else None
+        )
+        advisory = None
+        if self._advisory:
+            advisory = self._advisory.render(
+                self.max_steps - step, self._request_budget, self.coding_phase_snapshot.phase,
+            )
+        prepared = prepared.with_optional(
+            self.context_builder, spare_tokens,
+            guidance=guidance, verification=verification, advisory=advisory,
+        )
+        if self._advisory and prepared.stagnation_advisory_item is None:
+            self._advisory.clear_pending()
+        return prepared
 
     def _apply_context_limits(
         self,
         step: int,
         history: list[AgentItem],
-        prepared: _PreparedContext,
+        prepared: PreparedContext,
         selection: ToolSelection,
-    ) -> _PreparedContext:
+    ) -> PreparedContext:
         limits = self.context_limits
         assert limits is not None
         usable_input_tokens = limits.usable_input_tokens
-        non_history_tokens = (
-            prepared.estimated_skill_tokens
-            + prepared.estimated_task_state_tokens
-            + prepared.estimated_completion_recheck_tokens
-            + prepared.estimated_stagnation_advisory_tokens
-            + selection.estimated_tool_schema_tokens
-        )
-        available_history_tokens = (
-            usable_input_tokens - non_history_tokens
-        )
-
-        if available_history_tokens <= 0:
-            raise ContextBudgetExceeded(
-                "Pinned non-history context (active Skills, TaskState, "
-                "completion recheck guidance, and exposed tool schemas) "
-                "requires "
-                f"{non_history_tokens} estimated input tokens, leaving "
-                "no positive history budget within the usable input "
-                f"capacity of {usable_input_tokens}."
-            )
-
-        candidate_request_tokens = (
-            prepared.compiled.estimated_tokens + non_history_tokens
-        )
-        pressure_detected = candidate_request_tokens > usable_input_tokens
+        schema_tokens = selection.estimated_tool_schema_tokens
+        available_history_tokens = prepared.history_capacity(limits, schema_tokens)
+        pressure_detected = prepared.compiled.estimated_tokens > available_history_tokens
         final_prepared = prepared
 
         if pressure_detected:
             self._progress_tracker.record_context_pressure()
-            final_prepared = self._bound_request(history, prepared, available_history_tokens)
-            added = final_prepared.estimated_task_state_tokens - prepared.estimated_task_state_tokens
-            available_history_tokens -= added
-            non_history_tokens += added
+            final_prepared = prepared.bounded(self._run_context, history, available_history_tokens)
 
-        final_prepared = self._augment_history(final_prepared, history)
-        estimated_request_tokens = (
-            final_prepared.compiled.estimated_tokens
-            + non_history_tokens
+        # A summary can fit its history budget but exceed the whole request limit.
+        augmented = self._augment_history(final_prepared, history)
+        if augmented.estimated_request_tokens(schema_tokens) <= usable_input_tokens:
+            final_prepared = augmented
+        spare = usable_input_tokens - final_prepared.estimated_request_tokens(schema_tokens)
+        if spare < 0:
+            raise ContextBudgetExceeded("Bounded history exceeds the usable input capacity.")
+        final_prepared = self._add_optional_context(step, final_prepared, spare)
+        estimated_request_tokens = final_prepared.estimated_request_tokens(schema_tokens)
+        available_history_tokens = (
+            usable_input_tokens - schema_tokens - final_prepared.pinned_tokens - final_prepared.optional_tokens
         )
-        final_prepared = self._add_optional_context(
-            step, final_prepared, usable_input_tokens - estimated_request_tokens,
-        )
-        optional_tokens = final_prepared.completion_guidance_tokens + final_prepared.verification_context_tokens
-        estimated_request_tokens += optional_tokens
-        available_history_tokens -= optional_tokens
         self._emit_context_built(
             step,
             history,
@@ -794,21 +563,9 @@ class Agent:
         )
         return final_prepared
 
-    def _bound_request(
-        self, history: list[AgentItem], prepared: _PreparedContext, available: int,
-    ) -> _PreparedContext:
-        compiled = self._run_context.bounded(history, available)
-        bounded = replace(prepared, compiled=compiled)
-        if bounded.needs_request and not prepared.needs_request:
-            available -= prepared.request_tokens
-            if available <= 0:
-                raise ContextBudgetExceeded("Cannot retain the complete current request.")
-            bounded = replace(prepared, compiled=self._run_context.bounded(history, available))
-        return bounded
-
     def _augment_history(
-        self, prepared: _PreparedContext, history: list[AgentItem],
-    ) -> _PreparedContext:
+        self, prepared: PreparedContext, history: list[AgentItem],
+    ) -> PreparedContext:
         if not self._summary or (prepared.required_request and not prepared.needs_request):
             return prepared
         compiled = self._summary.augment(
@@ -823,24 +580,11 @@ class Agent:
         self,
         step: int,
         history: list[AgentItem],
-        prepared: _PreparedContext,
+        prepared: PreparedContext,
         *,
         pressure_data: dict[str, object] | None = None,
     ) -> None:
-        data = self._context_event_data(
-            step,
-            history,
-            prepared.task_state,
-            prepared.compiled,
-            len(prepared.model_items),
-            prepared.estimated_skill_tokens,
-            prepared.estimated_task_state_tokens,
-            prepared.estimated_completion_recheck_tokens,
-        )
-        if prepared.verification_item is not None:
-            data["verification_context_tokens"] = prepared.verification_context_tokens
-        if prepared.completion_guidance is not None:
-            data["completion_guidance_tokens"] = prepared.completion_guidance_tokens
+        data = prepared.measurements(step, len(history), self.active_skill_ids)
         if self._summary:
             data["summary_attempts"] = self._summary.attempts
             checkpoint = self._summary.checkpoint
@@ -861,76 +605,6 @@ class Agent:
             })
         self._emit(AgentEvent(type="context_built", data=data))
 
-    def _context_event_data(
-        self,
-        step: int,
-        history: list[AgentItem],
-        task_state: TaskState,
-        compiled: CompiledContext,
-        context_item_count: int,
-        estimated_skill_tokens: int,
-        estimated_task_state_tokens: int,
-        estimated_completion_recheck_tokens: int,
-    ) -> dict[str, object]:
-        data = {
-            "step": step,
-            "history_item_count": len(history),
-            "context_item_count": context_item_count,
-            "trajectory_item_count": len(compiled.items),
-            "context_strategy": compiled.strategy,
-            "estimated_history_tokens": compiled.estimated_tokens,
-            "active_skill_count": len(self._skills),
-            "active_skill_ids": list(self.active_skill_ids),
-            "estimated_skill_tokens": estimated_skill_tokens,
-            "estimated_task_state_tokens": estimated_task_state_tokens,
-            "completion_recheck_present": (
-                estimated_completion_recheck_tokens > 0
-            ),
-            "estimated_completion_recheck_tokens": (
-                estimated_completion_recheck_tokens
-            ),
-            "current_request_present": (
-                task_state.current_request is not None
-            ),
-            "completed_actions_count": len(task_state.completed_actions),
-            "failed_actions_count": len(task_state.failed_actions),
-            "files_read_count": len(task_state.files_read),
-            "files_modified_count": len(task_state.files_modified),
-            "recent_errors_count": len(task_state.recent_errors),
-            "total_units": compiled.total_units,
-            "included_units": compiled.included_units,
-            "dropped_units": compiled.dropped_units,
-            "projected_tool_results": compiled.projected_tool_results,
-            "compacted_tool_results": compiled.compacted_tool_results,
-            "raw_tool_result_chars": compiled.raw_tool_result_chars,
-            "projected_tool_result_chars": (
-                compiled.projected_tool_result_chars
-            ),
-            "trajectory_compacted": compiled.trajectory_compacted,
-            "compacted_source_units": compiled.compacted_source_units,
-            "compacted_tool_actions": compiled.compacted_tool_actions,
-            "original_trajectory_estimated_tokens": (
-                compiled.original_trajectory_estimated_tokens
-            ),
-            "compacted_trajectory_estimated_tokens": (
-                compiled.compacted_trajectory_estimated_tokens
-            ),
-            "recent_raw_units": compiled.recent_raw_units,
-            "recent_raw_estimated_tokens": (
-                compiled.recent_raw_estimated_tokens
-            ),
-            "trajectory_compaction_strategy": (
-                compiled.trajectory_compaction_strategy
-            ),
-        }
-        if compiled.working_set_retained is not None:
-            data["working_set_retained"] = compiled.working_set_retained
-            data["working_set_evicted"] = compiled.working_set_evicted
-            data["working_set_obsolete"] = compiled.working_set_obsolete
-        if compiled.history_token_budget is not None:
-            data["history_token_budget"] = compiled.history_token_budget
-        return data
-
     def _select_tools(
         self,
         step: int,
@@ -945,7 +619,7 @@ class Agent:
     def _start_model_request(
         self,
         step: int,
-        prepared: _PreparedContext,
+        prepared: PreparedContext,
         selection: ToolSelection,
         builder: RunRecordBuilder,
     ) -> None:
@@ -978,7 +652,7 @@ class Agent:
     def _model_invocation_record(
         self,
         step: int,
-        prepared: _PreparedContext,
+        prepared: PreparedContext,
         selection: ToolSelection,
     ) -> ModelInvocationRecord:
         compiled = prepared.compiled
@@ -1004,7 +678,7 @@ class Agent:
         self,
         step: int,
         history: list[AgentItem],
-        prepared: _PreparedContext,
+        prepared: PreparedContext,
         selection: ToolSelection,
         builder: RunRecordBuilder,
     ) -> tuple[ModelOutput, ToolSelection]:
@@ -1040,7 +714,10 @@ class Agent:
                 self._progress_tracker.record_model_retry()
                 retry_pending = False
             try:
-                self._deliver_stagnation_advisory(step, current_prepared)
+                if self._advisory and current_prepared.stagnation_advisory_item is not None:
+                    event = self._advisory.deliver(step, self.coding_phase_snapshot.phase)
+                    if event is not None:
+                        self._emit(event)
                 output = self.model.generate(
                     deepcopy(current_prepared.model_items),
                     list(selection.tools),
@@ -1112,67 +789,11 @@ class Agent:
                     continue
 
                 if action is RecoveryAction.REBUILD_CONTEXT:
-                    next_recovery_attempt = context_recovery_attempt + 1
-                    previous_history_tokens = (
-                        current_prepared.compiled.estimated_tokens
+                    context_recovery_attempt += 1
+                    current_prepared = self._recover_model_request(
+                        step, history, current_prepared, selection, builder,
+                        context_recovery_attempt, exc,
                     )
-                    recovery_history_budget = (
-                        previous_history_tokens // 2
-                    )
-                    try:
-                        recovered = self._recover_context(
-                            history,
-                            current_prepared,
-                            recovery_history_budget,
-                        )
-                    except ContextCompileError as recovery_exc:
-                        self._emit_context_recovering(
-                            step=step,
-                            recovery_attempt=next_recovery_attempt,
-                            error_type=failure.error_type,
-                            previous=current_prepared,
-                            selection=selection,
-                            recovery_history_budget=(
-                                recovery_history_budget
-                            ),
-                        )
-                        recovery_failure = (
-                            self.runtime_controller.classify_failure(
-                                step=step,
-                                stage=(
-                                    RuntimeStage.CONTEXT_PREPARATION
-                                ),
-                                error=recovery_exc,
-                            )
-                        )
-                        self.last_runtime_failure = recovery_failure
-                        self._finalize_runtime_failure(
-                            recovery_failure,
-                            builder,
-                        )
-                        raise recovery_exc from exc
-
-                    context_recovery_attempt = next_recovery_attempt
-                    self._progress_tracker.record_context_recovery()
-                    builder.replace_model_invocation(
-                        self._model_invocation_record(
-                            step,
-                            recovered,
-                            selection,
-                        )
-                    )
-                    self._emit_context_recovering(
-                        step=step,
-                        recovery_attempt=context_recovery_attempt,
-                        error_type=failure.error_type,
-                        previous=current_prepared,
-                        selection=selection,
-                        recovery_history_budget=(
-                            recovery_history_budget
-                        ),
-                        recovered=recovered,
-                    )
-                    current_prepared = recovered
                     continue
 
                 self._finalize_runtime_failure(
@@ -1192,53 +813,43 @@ class Agent:
             observe(current_prepared.compiled.items)
         return deepcopy(output), selection
 
+    def _recover_model_request(
+        self, step: int, history: list[AgentItem], previous: PreparedContext,
+        selection: ToolSelection, builder: RunRecordBuilder, attempt: int, overflow: Exception,
+    ) -> PreparedContext:
+        error_type = type(overflow).__name__
+        history_budget = previous.compiled.estimated_tokens // 2
+        try:
+            recovered = previous.recover(self._run_context, history, history_budget)
+        except ContextCompileError as exc:
+            self._emit_context_recovering(
+                step=step, recovery_attempt=attempt, error_type=error_type,
+                previous=previous, selection=selection, recovery_history_budget=history_budget,
+            )
+            self._record_runtime_failure(
+                step=step, stage=RuntimeStage.CONTEXT_PREPARATION, error=exc, builder=builder,
+            )
+            raise exc from overflow
+
+        self._progress_tracker.record_context_recovery()
+        builder.replace_model_invocation(self._model_invocation_record(step, recovered, selection))
+        self._emit_context_recovering(
+            step=step, recovery_attempt=attempt, error_type=error_type,
+            previous=previous, selection=selection, recovery_history_budget=history_budget,
+            recovered=recovered,
+        )
+        return recovered
+
     def _prepare_reserved_retry(
-        self, step: int, previous: _PreparedContext,
-    ) -> _PreparedContext:
+        self, step: int, previous: PreparedContext,
+    ) -> PreparedContext:
         # Preserve the exact history, including any context recovery. A retry
         # must never start a summary or ask for a now unavailable tool call.
-        prepared = replace(
-            previous, completion_recheck_item=None, estimated_completion_recheck_tokens=0,
-            completion_guidance=None, completion_guidance_tokens=0,
-            verification_item=None, verification_context_tokens=0,
-            stagnation_advisory_item=None, estimated_stagnation_advisory_tokens=0,
-            advisory_budget=None,
-        )
+        prepared = previous.without_guidance()
         spare = None
         if self.context_limits is not None:
-            spare = (self.context_limits.usable_input_tokens
-                     - prepared.compiled.estimated_tokens
-                     - prepared.estimated_skill_tokens - prepared.estimated_task_state_tokens)
+            spare = self.context_limits.usable_input_tokens - prepared.estimated_request_tokens(0)
         return self._add_optional_context(step, prepared, spare)
-
-    def _recover_context(
-        self,
-        history: list[AgentItem],
-        previous: _PreparedContext,
-        recovery_history_budget: int,
-    ) -> _PreparedContext:
-        if recovery_history_budget <= 0:
-            raise ContextBudgetExceeded(
-                "Provider context recovery cannot derive a positive "
-                "history budget from the previous estimated history "
-                f"size of {previous.compiled.estimated_tokens}."
-            )
-
-        compiled = self._run_context.bounded(
-            history,
-            recovery_history_budget,
-        )
-        if compiled.estimated_tokens >= previous.compiled.estimated_tokens:
-            raise ContextBudgetExceeded(
-                "Provider context recovery did not produce strictly "
-                "smaller estimated history."
-            )
-
-        recovered = replace(previous, compiled=compiled)
-        if recovered.needs_request and not previous.needs_request:
-            if compiled.estimated_tokens + previous.request_tokens >= previous.compiled.estimated_tokens:
-                raise ContextBudgetExceeded("Recovery cannot retain the complete current request.")
-        return recovered
 
     def _emit_context_recovering(
         self,
@@ -1246,20 +857,12 @@ class Agent:
         step: int,
         recovery_attempt: int,
         error_type: str,
-        previous: _PreparedContext,
+        previous: PreparedContext,
         selection: ToolSelection,
         recovery_history_budget: int,
-        recovered: _PreparedContext | None = None,
+        recovered: PreparedContext | None = None,
     ) -> None:
-        non_history_tokens = (
-            previous.estimated_skill_tokens
-            + previous.estimated_task_state_tokens
-            + previous.estimated_completion_recheck_tokens
-            + previous.completion_guidance_tokens
-            + previous.verification_context_tokens
-            + previous.estimated_stagnation_advisory_tokens
-            + selection.estimated_tool_schema_tokens
-        )
+        schema_tokens = selection.estimated_tool_schema_tokens
         data: dict[str, object] = {
             "step": step,
             "recovery_attempt": recovery_attempt,
@@ -1269,10 +872,7 @@ class Agent:
                 previous.compiled.estimated_tokens
             ),
             "recovery_history_budget": recovery_history_budget,
-            "previous_estimated_request_tokens": (
-                previous.compiled.estimated_tokens
-                + non_history_tokens
-            ),
+            "previous_estimated_request_tokens": previous.estimated_request_tokens(schema_tokens),
         }
         if recovered is not None:
             data.update(
@@ -1280,10 +880,7 @@ class Agent:
                     "recovered_history_tokens": (
                         recovered.compiled.estimated_tokens
                     ),
-                    "recovered_estimated_request_tokens": (
-                        recovered.compiled.estimated_tokens
-                        + non_history_tokens
-                    ),
+                    "recovered_estimated_request_tokens": recovered.estimated_request_tokens(schema_tokens),
                 }
             )
         self._emit(AgentEvent(type="context_recovering", data=data))
@@ -1321,7 +918,7 @@ class Agent:
         step: int,
         output: Message,
         history: list[AgentItem],
-        prepared: _PreparedContext,
+        prepared: PreparedContext,
         selection: ToolSelection,
     ) -> bool:
         policy = self.completion_policy
@@ -1354,11 +951,9 @@ class Agent:
             skip_reason = CompletionRecheckSkipReason.FINAL_ANSWER_RESERVE
         else:
             completion_item = render_completion_recheck(reason)
-            if not self._completion_recheck_fits(
-                history,
-                prepared,
-                selection,
-                completion_item,
+            if not prepared.recheck_fits(
+                self._run_context, history, self.context_limits,
+                selection.estimated_tool_schema_tokens, completion_item,
             ):
                 skip_reason = (
                     CompletionRecheckSkipReason.CONTEXT_CAPACITY
@@ -1396,167 +991,6 @@ class Agent:
 
     def _model_attempt_budget_exhausted(self) -> bool:
         return self._request_budget.attempts_left == 0
-
-    def _completion_recheck_fits(
-        self,
-        history: list[AgentItem],
-        prepared: _PreparedContext,
-        selection: ToolSelection,
-        completion_item: Message,
-    ) -> bool:
-        limits = self.context_limits
-        if limits is None:
-            return True
-        try:
-            completion_tokens = self.context_builder.estimate_tokens(
-                [completion_item]
-            )
-            non_history_tokens = (
-                prepared.estimated_skill_tokens
-                + prepared.estimated_task_state_tokens
-                + completion_tokens
-                + selection.estimated_tool_schema_tokens
-            )
-            available_history_tokens = (
-                limits.usable_input_tokens - non_history_tokens
-            )
-            if available_history_tokens <= 0:
-                return False
-            if (
-                prepared.compiled.estimated_tokens
-                + non_history_tokens
-                <= limits.usable_input_tokens
-            ):
-                return True
-            self._bound_request(history, prepared, available_history_tokens)
-            return True
-        except ContextCompileError:
-            return False
-
-    def _consider_stagnation_advisory(
-        self, step: int, tool_calls: list[ToolCall],
-    ) -> None:
-        tracker = self._stagnation_tracker
-        policy = self._stagnation_policy
-        if tracker is None or policy is None:
-            return
-        # Completion-recheck message steps are inactive factual steps. They
-        # must not be mistaken for consecutive tool-using steps.
-        next_step = 0 if tracker.last_step is None else tracker.last_step + 1
-        evidence = self.coding_evidence_snapshot
-        previous = self._stagnation_previous_evidence
-        results = self.trace.steps[-1].tool_result or []
-        observations = tuple(
-            StagnationObservation.from_interaction(ToolInteraction(call, result))
-            for call, result in zip(tool_calls, results, strict=True)
-        )
-        if self.budget_advisory:
-            if next_step != step:
-                tracker.restart_after(step - 1, ())
-            # A mixed step cannot trigger guidance. Only reads after the last
-            # effect in execution order may seed the next comparison.
-            for i in reversed(range(len(tool_calls))):
-                tool = None if results[i].is_error else self.tools.get(tool_calls[i].name)
-                if tool is None or tool.side_effects or tool.risk_level is not RiskLevel.READ:
-                    tracker.restart_after(step, observations[i + 1:])
-                    self._stagnation_previous_evidence = evidence
-                    return
-        else:
-            for inactive_step in range(next_step, step):
-                tracker.record_step(StagnationStep(inactive_step, (), 0, 0))
-        signal = tracker.record_step(StagnationStep(
-            step=step,
-            observations=observations,
-            workspace_mutation_delta=(
-                evidence.workspace_mutations - previous.workspace_mutations
-            ),
-            verification_delta=(
-                evidence.verification_attempts - previous.verification_attempts
-            ),
-        ))
-        self._stagnation_previous_evidence = evidence
-        self._stagnation_state = policy.after_tool_step(
-            self._stagnation_state, signal, evidence,
-        )
-        if step + 1 >= self.max_steps or self._model_attempt_budget_exhausted():
-            self._stagnation_state = policy.clear_pending(self._stagnation_state)
-
-    def _fit_stagnation_advisory(
-        self,
-        history: list[AgentItem],
-        prepared: _PreparedContext,
-        selection: ToolSelection,
-    ) -> _PreparedContext:
-        """Optional guidance must not cause an otherwise avoidable failure."""
-        item = prepared.stagnation_advisory_item
-        limits = self.context_limits
-        if item is None or limits is None:
-            return prepared
-        non_history_tokens = (
-            prepared.estimated_skill_tokens
-            + prepared.estimated_task_state_tokens
-            + prepared.estimated_completion_recheck_tokens
-            + prepared.estimated_stagnation_advisory_tokens
-            + selection.estimated_tool_schema_tokens
-        )
-        available = limits.usable_input_tokens - non_history_tokens
-        fits = available > 0
-        if self.budget_advisory:
-            # Use spare capacity only. Never evict an observation for this hint.
-            fits = fits and prepared.compiled.estimated_tokens <= available
-        elif fits and prepared.compiled.estimated_tokens > available:
-            try:
-                self._bound_request(history, prepared, available)
-            except ContextCompileError:
-                fits = False
-        if fits:
-            return prepared
-        assert self._stagnation_policy is not None
-        self._stagnation_state = self._stagnation_policy.clear_pending(
-            self._stagnation_state,
-        )
-        return replace(
-            prepared,
-            advisory_budget=None,
-            stagnation_advisory_item=None,
-            estimated_stagnation_advisory_tokens=0,
-        )
-
-    def _deliver_stagnation_advisory(
-        self, step: int, prepared: _PreparedContext,
-    ) -> None:
-        policy = self._stagnation_policy
-        state = self._stagnation_state
-        pending = state.pending_signal
-        if (
-            policy is None or pending is None
-            or prepared.stagnation_advisory_item is None
-            or state.delivered_at_step is not None
-        ):
-            return
-        self._stagnation_state = policy.delivered(
-            state, self.coding_evidence_snapshot, step,
-        )
-        facts = pending.evidence
-        self._emit(AgentEvent(
-            type="runtime_advisory_emitted",
-            data={
-                "step": step,
-                "kind": "budget" if prepared.advisory_budget else "stagnation",
-                **(vars(prepared.advisory_budget) if prepared.advisory_budget else {}),
-                "advisory_index": self._stagnation_state.advisory_count,
-                "detected_at_step": facts.end_step,
-                "delivered_at_step": step,
-                "window_size": facts.window_size,
-                "repeated_action_count": facts.repeated_action_count,
-                "unchanged_result_repeat_count": (
-                    facts.unchanged_result_repeat_count
-                ),
-                "new_action_count": facts.new_action_count,
-                "workspace_mutation_delta": facts.workspace_mutation_delta,
-                "verification_delta": facts.verification_delta,
-            },
-        ))
 
     def _emit_completion_recheck_skipped(
         self,
@@ -1792,7 +1226,11 @@ class Agent:
         terminal: bool,
     ) -> None:
         snapshot = self.coding_evidence_snapshot
+        phase = self.coding_phase_snapshot
         data: dict[str, object] = {
+            "coding_phase": phase.phase.value,
+            "changed_command_intervals": phase.changed_command_intervals,
+            "changed_command_gaps": phase.changed_command_gaps,
             "workspace_mutations": snapshot.workspace_mutations,
             "completion_evidence_state": snapshot.completion_evidence_state.value,
             "execution_after_check": snapshot.execution_after_check,
@@ -1842,7 +1280,7 @@ class Agent:
         tool_calls: list[ToolCall],
         exposed_tool_names: frozenset[str],
         builder: RunRecordBuilder,
-    ) -> None:
+    ) -> list[ToolResult]:
         accepted_call_count = sum(
             tool_call.name in exposed_tool_names
             for tool_call in tool_calls
@@ -2018,11 +1456,15 @@ class Agent:
                 is_error = True
             finally:
                 if started_tool is not None and isinstance(started_tool.run_resource, ToolEventBuffer):
-                    event = started_tool.run_resource.take_event(
-                        started_tool.name, step, tool_call.call_id,
-                    )
-                    if event is not None:
-                        self._emit(event)
+                    try:
+                        event = started_tool.run_resource.take_event(
+                            started_tool.name, step, tool_call.call_id,
+                        )
+                        if event is not None:
+                            self._emit(event)
+                    except Exception as exc:
+                        # Optional diagnostics must not interrupt tool-pair commit.
+                        self.listener_errors.append(exc)
 
             tool_result = ToolResult(
                 name=tool_call.name,
@@ -2099,3 +1541,4 @@ class Agent:
         )
         self._emit_progress_snapshot(step=step, terminal=False)
         self._emit_coding_evidence_snapshot(step=step, terminal=False)
+        return tool_results

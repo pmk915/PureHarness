@@ -1184,3 +1184,23 @@ def test_large_output_repair_can_succeed_while_recording_projection():
         invocation.compacted_tool_results > 0
         for invocation in result.run_record.model_invocations
     )
+
+
+def test_case_listener_is_isolated_and_never_controls_the_oracle(tmp_path):
+    task = _fixture_task(tmp_path)
+    runner = BenchmarkRunner(lambda task, config: _passing_model(), run_id_factory=lambda: "fixed")
+    seen = []
+
+    def broken(event):
+        seen.append(event.type)
+        event.data.clear()
+        raise RuntimeError("observer failed")
+
+    observed = runner.run_case(task, _config(), listener=broken)
+    assert "context_built" in seen and "tool_completed" in seen
+    count = len(seen)
+    plain = runner.run_case(task, _config())
+    assert len(seen) == count
+    assert observed.task_success and plain.task_success
+    assert observed.run_record.to_dict() == plain.run_record.to_dict()
+    assert (task.fixture_path / "value.txt").read_text() == "broken"

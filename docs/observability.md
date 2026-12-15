@@ -17,6 +17,9 @@ runtime-emitted event has:
 
 The Agent attaches identity before synchronously delivering an event to each
 listener. Listener failure remains isolated from policy and tool execution.
+If a tool's optional `ToolEventBuffer.take_event()` raises an ordinary
+exception, the Agent records it in `listener_errors` and continues committing
+the tool result and delivering subsequent events. Interrupts still propagate.
 
 ## Human rendering
 
@@ -176,6 +179,9 @@ which describes general runtime activity. Its payload is:
 
 | Field | Meaning |
 | --- | --- |
+| `coding_phase` | Latest run-local [coding phase](architecture.md#coding-phase-at-budget-advisory-delivery-m352) |
+| `changed_command_intervals` | Closed tracked commands with at least one known in-scope change between captures |
+| `changed_command_gaps` | Observed changes between the previous post-command and current pre-command captures, counted once per gap |
 | `completion_evidence_state` | Verification relative to the latest structured edit |
 | `execution_after_check` | Whether a later command or process start was observed |
 | `fresh_verification_state` | State used by the optional fresh policy, including tracked changes and uncertainty |
@@ -296,16 +302,31 @@ Its payload contains only `kind="stagnation"`, one-based `advisory_index`,
 and `verification_delta`. No arguments, results, paths, hashes, or advisory
 text are emitted. Physical retry and context recovery do not emit it again.
 
+For `--budget-advisory` the same event uses `kind="budget"` and adds
+`remaining_steps`, `remaining_model_attempts`, `remaining_tool_calls` and
+`coding_phase`. The phase is sampled at delivery, before the next action.
+The long-window stagnation advisory keeps its existing fields. The new
+snapshot and budget fields are additive in JSONL v1. Older streams may
+lack them. Zero observed changes alone cannot establish scan coverage.
+
 Enabled runs also expose optional `context_built` fields
 `stagnation_advisory_present` and `estimated_stagnation_advisory_tokens`.
-Guidance is non-history context like completion recheck; its separate token
+Guidance uses capacity left after history, completion guidance and
+verification context. Its separate token
 cost participates in ContextLimits and context-recovery request estimates but
 is not persisted in RunRecord. Disabled runs emit neither field. Guidance that
 cannot fit explicit context capacity is omitted without a delivery event or
 intervention count. The existing history budget and atomic-unit rules remain
 unchanged.
 
-After delivery the policy remains latched even if the signal clears or new
+With `--recovery-advisory`, the same JSONL event uses `kind="recovery"`
+and includes the phase and remaining budgets as in budget mode. The
+existing advisory token estimate includes the suggestion. The second
+delivery can occur at least four logical steps after the first, subject
+to a new window and the [phase and capacity rules](architecture.md#phase-specific-recovery-advisory-m353).
+Suppressed suggestions have no delivery event.
+
+In budget and long-window modes the policy remains latched even if the signal clears or new
 actions/results appear. Only an increase in structured-mutation or marked
 verification-attempt counters after delivery re-arms it, subject to an absolute
 two-advisory cap. These counters do not prove correctness or audit shell writes.

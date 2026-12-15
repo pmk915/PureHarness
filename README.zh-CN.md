@@ -4,17 +4,18 @@
 
 [![CI](https://github.com/pmk915/PureHarness/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pmk915/PureHarness/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](pyproject.toml)
-[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-167D67)](CHANGELOG.md)
+[![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-167D67)](https://github.com/pmk915/PureHarness/releases/tag/v0.3.0)
 [![MIT](https://img.shields.io/badge/license-MIT-555555)](LICENSE)
 
-**一个面向长程工具调用任务的轻量 Python 运行时。** PureHarness 保存原始历史，
-控制模型能看到和调用的工具，并记录每次运行为什么结束。项目以编程任务为主要测试场景。
+**面向长程工具调用任务的轻量 Python 智能体运行时。** PureHarness 保存原始会话，
+按预算为模型组装每一步的上下文，并记录工具执行和验证结果。编程任务是主要实验场景。
 
-[快速开始](#快速开始) · [架构](#架构) · [上下文工程](#上下文工程) · [实验结果](#实验结果) · [更新日志](CHANGELOG.md)
+[快速开始](#快速开始) · [验证案例](#一次通过的检查能说明什么) · [架构](#架构) · [上下文工程](#上下文工程) · [实验结果](#实验结果) · [发布说明](docs/releases/v0.3.0.md)
 
-**0.2.0 新增**自适应工作集、重复操作分析和最终回答预算预留。
-你可以在有限的上下文中优先保留近期读过的文件，检查模型在哪些步骤做了重复工作。
-新增的请求策略默认关闭。
+**v0.3.0 · 基于执行证据的运行时**
+
+测试通过之后，另一条命令又改了文件。上一次检查还能证明什么？
+现在可以跟踪工作区变化，把最近一次检查的有效性放进模型上下文，并用独立验证器验收最终文件。
 
 <p><a href="docs/assets/cli-compact.png"><img src="docs/assets/cli-compact.png" alt="离线 CLI 演示读取两个文件、应用补丁并验证结果" width="800"></a></p>
 
@@ -53,32 +54,49 @@ Fix add in calculator.py and verify it with check_add.py.
 
 ```bash
 .venv/bin/pureharness run "修复失败的测试并验证修改" \
-  --workspace /path/to/workspace --record run.json
+  --workspace /path/to/workspace --record run.json \
+  --track-workspace-changes --fresh-verification --verification-context
 .venv/bin/pureharness inspect run.json --repetition
 ```
 
 第二条命令离线统计重复操作的次数和所在步骤，输出中省略工具参数及结果原文。
 
+## 一次通过的检查能说明什么
+
+在[路由迁移实验](benchmarks/v2/route_migration.md)中，脚本要更新六个服务，同时保留回滚配置。
+三次运行都给出了最终回答，也都曾得到退出码 0。只有第一种情况通过了独立验收。
+
+| 固定操作序列 | 运行结束时的检查状态 | 独立验收 |
+|---|---|---|
+| 正确迁移六个服务 | 检查通过 | 通过 |
+| 一个服务指向了错误的可用上游 | 检查通过，但未覆盖目标路由 | 失败 |
+| 检查通过后又修改回滚配置 | 检查已过期 | 失败 |
+
+在仓库根目录运行 `.venv/bin/python -m scripts.m341`，可用固定脚本复现全部 24 个用例，无需 API 密钥。
+每个用例都使用独立的工作区副本。实验还包含重复读取场景，结果用于验证运行时行为，不能推算模型成功率。
+
 ## 架构
 
-`Agent` 推进同步执行循环。每次请求都从会话中派生上下文，并由工具选择器决定模型可见的工具定义。
+`Agent` 推进同步循环。工具选择器决定模型能看到什么，执行器在调用工具前应用策略和审批规则。
 
 ```mermaid
 flowchart TD
-    S["Session · 原始历史"] --> C["上下文与 TaskState"]
-    C --> M["模型请求"]
-    T["ToolSelector · 工具可见性"] --> M
-    M -->|工具调用| X["ToolExecutor · 策略与审批"]
-    X -->|允许执行| B["工具与执行后端"]
-    B -->|原始调用和结果| S
-    M -->|候选回答| F["CompletionPolicy"]
+    S["Session · 原始会话"] --> C["PreparedContext · 历史与任务状态"]
+    T["ToolSelector · 可见工具"] --> M["模型请求"]
+    C --> M
+    M -->|调用工具| X["ToolExecutor · 策略与审批"]
+    X -->|完整调用与结果| S
+    X -->|编辑、命令与检查| E["CodingEvidence · 执行证据"]
+    E -.->|可选验证信息| C
+    M -->|候选回答| F["CompletionPolicy · 完成判断"]
+    E --> F
     F -->|请求复查| C
-    F -->|接受| R["结束运行并生成 RunRecord"]
-    R --> E["离线评估"]
-    O["独立验证器"] --> E
+    F -->|接受| R["RunRecord · 运行记录"]
+    R --> B["Benchmark · 对照评估"]
+    V["独立验证器 · 检查最终工作区"] --> B
 ```
 
-被接受的回答写入会话。每次运行都会生成独立的 `RunRecord`，包括失败和中断的运行。
+原始历史保存在 `Session`。每次运行单独生成 `RunRecord`，失败和中断也会留下记录。
 CLI 和 JSONL 渲染器消费实时事件。[运行时设计](docs/architecture.md) · [事件格式](docs/observability.md)
 
 ## 上下文工程
@@ -104,13 +122,18 @@ flowchart TD
 上下文编译器会保留完整的工具交互。如果预算容纳不下必需的单元，请求会明确失败。
 摘要只在本次运行中有效，原始历史始终保留。
 
+设置请求容量上限后，运行时先为必需内容、已安排的复查和工具定义预留空间，再选择完整历史。
+剩余空间依次分配给完成提示、最近的验证证据和行为提醒。三种提醒都不能挤掉已选历史。
+
 | 单次运行选项 | 作用 |
 |---|---|
 | `--working-set --history-token-budget 600` | 优先保留近期整文件读取。命令运行后，只保留确认未变化的读取。600 是试验使用的历史 Token 估算预算。 |
 | `--summary-model MODEL` | 将符合条件的原始工具参数和结果发送给摘要模型。需要配置历史预算或上下文限制，请先评估敏感信息与额外费用。 |
 | `--state-after-history` | 将动态状态置于历史之后，便于比较缓存用量。 |
 | `--track-workspace-changes` | 在本地或 Docker 中每次执行 `run_command` 前后各扫描一次工作区，报告扫描范围内的变化数量。[事件字段](docs/observability.md#command-workspace-evidence) [扫描开销与覆盖范围](benchmarks/v2/workspace_tracking.md) |
-| `--budget-advisory` | 连续两步仅重复读取且结果未变时提示剩余预算。与 `--stagnation-advisory` 互斥。 |
+| `--stagnation-advisory` | 长窗口内连续重复操作且结果未变时提示重新评估计划。默认窗口为 16 步。 |
+| `--budget-advisory` | 连续两步仅重复读取且结果未变时提示剩余预算。三种提醒模式只能选一种。 |
+| `--recovery-advisory` | 连续重复读取后，根据编辑、验证和不确定状态给出建议，每轮最多两次。与预算提醒和停滞提醒互斥。[对照实验](benchmarks/v2/exploration.md#m353-recovery-advisory) |
 | `--verification-context` | 容量允许时向模型展示最近一次标记验证的调用标识、结果和时效状态。[评测与开销](benchmarks/v2/evidence_retention.md#m343-optional-verification-context) |
 | `--fresh-verification` | 修改后最多请求一次复查。最后一步或最后一次模型调用只用于回答，包括重试。仅配置一步时没有可用工具。 |
 
@@ -126,6 +149,9 @@ flowchart TD
 [Benchmark v2](benchmarks/v2/README.md) 记录长任务中各类证据的可见区间。
 [四次 Docker 对照实验](benchmarks/v2/verification_pilot.md)中，开启验证上下文的两次运行均通过独立验收，
 基线通过一次。失败的基线没有执行标记验证。样本很小，无法将差异归因于新选项。
+
+[三组恢复提醒对照](benchmarks/v2/recovery_pilot.md)中，三组在相同的重复读取之后都于第二次模型请求时提出编辑。
+恢复组多用了两次请求，该功能仍默认关闭。
 
 [工作集试验](benchmarks/results/m29-adaptive.json)使用 `deepseek-v4-flash`，
 每种配置在三个任务上各运行一次，历史预算为估算的 600 个 Token。独立验证器检查最终工作区。
@@ -209,7 +235,7 @@ pureharness --workspace /path/to/workspace --continue
 ## 可靠性机制
 
 - 上下文选择保留完整的工具调用与结果单元；确定性的投影和压缩不改动 Session 原始历史。
-- 结构化编辑要求先观察已有文件，并在执行前重新检查新鲜度；不推断命令造成的间接修改。
+- 编辑已有文件前先读取内容，执行时再检查文件是否变化。可选工作区扫描能发现命令前后的文件变化。
 - 显式 `purpose="verification"` 观测可触发有界、中立的完成复查。
   PureHarness 不自动运行测试，也不判断任务是否正确。
 - 可恢复的模型输出错误和提供方上下文溢出有有界重试或重建路径。
@@ -297,6 +323,8 @@ Oracle 健康不等于 Agent 成功。
 
 ```text
 src/pureharness/       运行时接口与适配器
+  request_context.py   模型请求组装与预算分配
+  coding_evidence.py   编辑、命令与验证状态
   evaluation/         离线指标、诊断、报告与执行证据
 tests/                确定性回归测试
 docs/                 架构、安全与可观测性文档
